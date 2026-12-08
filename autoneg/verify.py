@@ -6,6 +6,8 @@ con hươu cao cổ ("elephant" ra 2, không đủ vật để tạo cụm âm).
 
 Cách làm, sau khi pipeline đã đếm xong:
   1. Cắt từng hộp, CLIP chấm độ khớp s_i với "a photo of a <tên vật>".
+  Tên bắt đầu bằng màu ("red car"): so thẳng từng hộp với các tên đổi màu ("white car", "gray car"...), hộp nào
+  CLIP thấy giống màu khác hơn thì bỏ. Không dùng các bước 2-4. Trên ảnh bãi xe: "red car" 60 -> 7 (thật 7).
   2. Chia các hộp làm hai nhóm theo s_i (điểm chia tốt nhất, giống Otsu). Hai nhóm chênh nhau ít hơn gap_min
      thì coi như mọi hộp cùng một loại, giữ hết. Ảnh toàn chim thì dừng ở đây, không bỏ hộp nào.
   3. Đặt một tên cho cả nhóm thấp như M4 làm với lớp âm: trung bình ảnh cắt của nhóm, so với danh sách tên
@@ -70,9 +72,11 @@ class ClipVerifier:
         info = dict(checked=0, gap=0.0, dropped=[])
         w, h = pil.size
         crops, idx = [], []
+        # màu vẫn nhìn được trên hộp nhỏ (xe bị cắt ở mép ảnh), nên luật màu xét cả hộp từ 4 px
+        min_px = 4 if color_variants(text) else self.min_px
         for i, (x0, y0, x1, y1) in enumerate(boxes):
             bw, bh = (x1 - x0) * w, (y1 - y0) * h
-            if min(bw, bh) < self.min_px:
+            if min(bw, bh) < min_px:
                 continue
             l, t = max(0, x0 * w - self.pad * bw), max(0, y0 * h - self.pad * bh)
             r, b = min(w, x1 * w + self.pad * bw), min(h, y1 * h + self.pad * bh)
@@ -85,6 +89,17 @@ class ClipVerifier:
         torch = self.n.torch
         emb = self._crop_emb(crops)                                  # [k, d]
         s = (emb @ self.n._positive(text).T)[:, 0].cpu().numpy()     # độ khớp với tên cần đếm
+        extra = color_variants(text)
+        if extra:
+            # tên có màu: CountGD++ gần như bỏ qua màu, nên hỏi CLIP thẳng từng hộp "red car" hay "white car"...
+            sims = (emb @ self.n._text(extra).T)
+            best = sims.max(dim=1)
+            info["mode"] = "color"
+            for j, k in enumerate(idx):
+                if float(best.values[j]) > s[j]:
+                    keep[k] = False
+                    info["dropped"].append((int(k), extra[int(best.indices[j])]))
+            return keep, info
         thr = best_split(s)
         lo = s < thr
         gap = float(s[~lo].mean() - s[lo].mean()) if lo.any() and (~lo).any() else 0.0

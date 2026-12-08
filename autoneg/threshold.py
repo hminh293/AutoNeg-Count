@@ -16,7 +16,9 @@ def fixed(tau: float = DEFAULT_TAU) -> float:
     return float(tau)
 
 
-def otsu(scores: np.ndarray, bins: int = 64, lo: float = 0.05, clip=(0.15, 0.5)) -> float:
+def otsu(scores: np.ndarray, bins: int = 64, lo: float = 0.05, clip=(0.15, 0.5), tie: str = "left") -> float:
+    """tie="mid": nhiều bin cùng đạt cực đại (khoảng trống giữa hai nhóm) thì lấy giữa khoảng trống,
+    "left" (mặc định, bản đã chạy ra số liệu báo cáo) lấy bin đầu tiên."""
     s = np.asarray(scores, dtype=float)
     s = s[s > lo]
     if len(s) < 2:
@@ -33,7 +35,11 @@ def otsu(scores: np.ndarray, bins: int = 64, lo: float = 0.05, clip=(0.15, 0.5))
         between_var = (mu_total * w0 - mu) ** 2 / (w0 * (1 - w0))
     between_var = np.nan_to_num(between_var)
 
-    t = centers[int(np.argmax(between_var))]
+    if tie == "mid":
+        top = np.flatnonzero(between_var >= between_var.max() - 1e-12)
+        t = (edges[top[0] + 1] + edges[top[-1] + 1]) / 2
+    else:
+        t = centers[int(np.argmax(between_var))]
     return float(np.clip(t, *clip))
 
 
@@ -51,7 +57,7 @@ def pick_threshold(scores: np.ndarray, cfg) -> float:
     if cfg.mode == "fixed" or len(scores) == 0:
         return tau
     if cfg.mode == "otsu":
-        return otsu(scores)
+        return otsu(scores, tie=cfg.get("otsu_tie", "left"))
     if cfg.mode == "valley":
         return valley(scores)
     raise ValueError(f"mode không hợp lệ: {cfg.mode}")

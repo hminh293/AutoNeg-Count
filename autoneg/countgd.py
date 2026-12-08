@@ -26,13 +26,20 @@ class CountGD:
         self.transform = transform
         self.device = device
         self._hs = None
+        self._fmap = None
         model.transformer.register_forward_hook(self._grab_hs)
+        # đặc trưng thị giác thuần Swin-B trước decoder (kiểu CountSE), lấy lần gọi đầu của mỗi forward (ảnh chính)
+        model.feature_map_proj.register_forward_hook(self._grab_fmap)
 
         from util.misc import nested_tensor_from_tensor_list     # của CountGD++
         self.nest = nested_tensor_from_tensor_list
 
     def _grab_hs(self, module, inputs, output):
         self._hs = output[0][-1].detach()          # lớp decoder cuối, [bs, 900, 256]
+
+    def _grab_fmap(self, module, inputs, output):
+        if self._fmap is None:
+            self._fmap = output.detach()
 
     def load_image(self, pil_image):
         from .model_io import preprocess
@@ -52,7 +59,8 @@ class CountGD:
         neg_classes: list dict(text, boxes) - lớp âm có hộp mẫu, do M2 khai thác.
 
         Trả dict numpy: boxes [900,4] cxcywh chuẩn hoá, pos [900], neg [900] hoặc None,
-        all [900] (max mọi token), cls [900] (max token tên lớp), emb [900,256]."""
+        all [900] (max mọi token), cls [900] (max token tên lớp), emb [900,256] (decoder),
+        emb_roi [900,256] (roi_align trên đặc trưng Swin-B trước decoder, như CountSE)."""
         torch = self.torch
         classes = [dict(text=t, boxes=None) for t in neg_texts] + list(neg_classes or [])
         # lớp âm không có chữ lẫn hộp thì không mang thông tin gì, bỏ đi
@@ -65,9 +73,17 @@ class CountGD:
             neg_images.append(self.nest(img_t.unsqueeze(0)))
             neg_ex.append([self._as_tensor(c.get("boxes"))])
 
+        self._fmap = None
         with torch.no_grad():
             out = self.model(sample, sample, [self._as_tensor(pos_exemplars)], neg_images, neg_ex,
                              captions=[caption])
+            emb_roi = None
+            if self._fmap is not None:
+                from torchvision.ops import roi_align
+                h, w = img_t.shape[-2:]
+                bx = self._as_tensor(cxcywh_to_xyxy(out["pred_boxes"][0].float().cpu().numpy(), (h, w)))
+                emb_roi = roi_align(self._fmap.float(), [bx], output_size=(1, 1), spatial_scale=1 / 8,
+                                    aligned=True).flatten(1).cpu().numpy()       # [900, 256]
 
         logits = out["pred_logits"][0].sigmoid()
         ids = out["input_ids"][0].tolist()
@@ -83,6 +99,7 @@ class CountGD:
             all=all_tok.float().cpu().numpy(),
             cls=cls_tok.float().cpu().numpy(),
             emb=self._hs[0].float().cpu().numpy(),
+            emb_roi=emb_roi,
             caption=caption,
         )
 

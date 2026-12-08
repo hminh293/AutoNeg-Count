@@ -57,12 +57,13 @@ def _cpe_cfg(cfg) -> Cfg:
                exemplar_mode=c.get("exemplar_mode", "topm"))
 
 
-def make_candidates(p1: dict, hw, tau_low: float, N: int) -> dict:
+def make_candidates(p1: dict, hw, tau_low: float, N: int, emb_source: str = "hs") -> dict:
     """Ứng viên từ đầu ra lượt 1 của engine (điểm trên token tên lớp, giống cách CountGD++ chọn pseudo-exemplar)."""
     order = np.argsort(-p1["cls"], kind="stable")
     q = np.array([i for i in order[:N] if p1["cls"][i] > tau_low], dtype=int)
+    src = p1["emb_roi"] if emb_source == "roi" and p1.get("emb_roi") is not None else p1["emb"]
     return dict(boxes_xyxy=cxcywh_to_xyxy(p1["boxes"][q], hw), scores=np.asarray(p1["cls"], float)[q],
-                emb=np.asarray(p1["emb"], np.float32)[q], query_idx=q)
+                emb=np.asarray(src, np.float32)[q], query_idx=q)
 
 
 def select_pos_and_negs(cands: dict, cfg, text: str = "", confusers=None):
@@ -80,6 +81,11 @@ def select_pos_and_negs(cands: dict, cfg, text: str = "", confusers=None):
         mps = cfg["cpe"].get("min_pos_score")
         if mps is not None:
             sel["pos_idx"] = [k for k in sel["pos_idx"] if cands["scores"][k] > float(mps)]
+        # pos_rel (kế hoạch fix_bug 1.2): mẫu dương phải có điểm >= pos_rel * điểm cao nhất
+        rel = cfg["cpe"].get("pos_rel")
+        if rel is not None and n:
+            top = float(np.max(cands["scores"]))
+            sel["pos_idx"] = [k for k in sel["pos_idx"] if cands["scores"][k] >= float(rel) * top]
     else:
         pos_idx = [k for k in range(min(m, n)) if cands["scores"][k] > tau]
         labels = np.zeros(n, dtype=int)
@@ -106,7 +112,9 @@ def count_from_pass2(p2: dict, has_neg: bool, thr_cfg, m3_gate_r=None):
     if m3_gate_r is not None and thr_cfg["mode"] != "fixed" and tau != tau0:
         keep_fix = two_stage_keep(score, neg, tau0)
         n_fix, n_thr = int(keep_fix.sum()), int(keep.sum())
-        if (n_fix - n_thr) / max(n_fix, 1) > m3_gate_r:
+        # m3_min_n (kế hoạch fix_bug 1.4): chỉ bật cổng ở ảnh đông, ảnh vài vật vẫn dùng Otsu
+        dense = n_fix >= int(thr_cfg.get("m3_min_n") or 0)
+        if dense and (n_fix - n_thr) / max(n_fix, 1) > m3_gate_r:
             return keep_fix, tau0, score, True
     return keep, tau, score, False
 
@@ -136,7 +144,7 @@ def run_pipeline(engine, img_t, text, cfg, p1=None, with_baselines=True, confuse
     if with_baselines:
         out["baselines"]["B1"] = dict(count=int(keep_b1.sum()), boxes=det_norm(p1["boxes"][keep_b1]))
 
-    cands = make_candidates(p1, hw, cfg["pass1"]["tau_low"], cfg["pass1"]["N"])
+    cands = make_candidates(p1, hw, cfg["pass1"]["tau_low"], cfg["pass1"]["N"], cfg["pass1"].get("emb_source", "hs"))
     sel, negs = select_pos_and_negs(cands, cfg, text, confusers)
     pos_idx = list(sel["pos_idx"])
 

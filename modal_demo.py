@@ -117,3 +117,25 @@ def prepare_demo():
     st = {p.name: p.exists() and (p.stat().st_size if p.is_file() else True) for p in (ck, bert, clip)}
     print("STATUS", st, flush=True)
     return st
+
+
+@app.function(image=image, gpu=GPU, volumes={VOL: vol}, cpu=4, memory=16384, timeout=1800)
+def diag2():
+    """So các luật CLIP kiểm tra hộp, CLIP B/16 và L/14: modal run modal_demo.py::diag2"""
+    import sys
+    os.environ["HF_HOME"] = f"{VOL}/hf"
+    repo = setup_repo()
+    sys.path[:0] = [str(repo), str(repo / "scripts")]
+    import diag_verify2
+    diag_verify2.main()
+    vol.commit()
+
+
+@app.function(image=image, gpu=GPU, volumes={VOL: vol}, cpu=4, memory=16384, timeout=1800)
+def diag3():
+    """So các bộ sửa trong kế hoạch fix_bug: modal run modal_demo.py::diag3"""
+    import sys
+    repo = setup_repo()
+    sys.path[:0] = [str(repo), str(repo / "scripts")]
+    import diag_fixbug
+    diag_fixbug.main()

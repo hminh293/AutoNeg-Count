@@ -3,8 +3,12 @@
 App tác giả bắt người dùng tự khoanh hộp mẫu dương (+) và mẫu âm (-). Ở đây người dùng chỉ đưa ảnh và tên vật:
 M1 tự chọn mẫu dương (khung vàng), M2 tự tìm vật trông giống làm mẫu âm (khung đỏ), M4 (CLIP) đặt tên cho mẫu âm,
 M3 tự chọn ngưỡng. Hộp màu cyan là vật được đếm, giống app tác giả.
-Ô "Thử nghiệm: CLIP kiểm tra từng hộp" (autoneg/verify.py) mặc định tắt: bước này chưa được đánh giá trên tập
-dữ liệu nào, chỉ để xem trên ảnh lẻ (vd. "red car", ảnh voi + hươu cao cổ). Hộp bị bỏ vẽ màu xám kèm tên CLIP chọn.
+Demo bật thêm bộ sửa Giai đoạn 1 trong Đồ_án/fix_bug/quy_trinh_khac_phuc_autoneg.md (chưa chạy lại benchmark,
+các số trên FSC-147 trong bảng vẫn là bản cũ): emb roi_align Swin-B (kiểu CountSE), 128 ứng viên, mẫu dương phải
+>= 0.7 điểm cao nhất, Otsu lấy giữa khoảng trống, cổng M3 chỉ bật khi ảnh có từ 30 vật.
+Ô "Bước bổ sung: CLIP kiểm tra từng hộp" (autoneg/verify.py) mặc định bật trong demo, bỏ tích để xem riêng M1-M4.
+Bước này chưa được đánh giá trên FSC-147 nên không có trong bảng kết quả. Tên có màu ("red car") thì CLIP so từng
+hộp với tên đổi màu ("white car"...); tên không màu thì dùng luật chia hai nhóm. Hộp bị bỏ vẽ màu xám kèm tên CLIP chọn.
 
   python scripts/demo_web.py --share      Colab / máy có GPU
   python scripts/demo_web.py --mock       thử giao diện không cần GPU (model giả)
@@ -87,7 +91,12 @@ def count(engine, namer, image, text, use_cpe=True, use_anm=True, use_ast=True, 
         e = n - gt
         return f" (đúng số thật {gt})" if e == 0 else f" ({'dư' if e > 0 else 'thiếu'} {abs(e)} so với {gt})"
 
-    cfg = pipeline_config(cpe=use_cpe, anm=use_anm, ast=use_ast, gates=use_gates)
+    # Bộ sửa Giai đoạn 1 của kế hoạch fix_bug (chọn trên ảnh demo, chưa chạy lại benchmark):
+    # emb roi_align Swin-B trước decoder (kiểu CountSE), 128 ứng viên, mẫu dương >= 0.7 điểm cao nhất,
+    # Otsu lấy giữa khoảng trống, cổng M3 chỉ bật khi ảnh có từ 30 vật.
+    cfg = pipeline_config(cpe=use_cpe, anm=use_anm, ast=use_ast, gates=use_gates,
+                          pass1={"emb_source": "roi", "N": 128}, thr={"otsu_tie": "mid", "m3_min_n": 30})
+    cfg["cpe"]["pos_rel"] = 0.7
     cfg["anm"].update(delta=float(delta), neg_score_min=float(neg_score_min))
     cfg["cpe"]["min_pos_score"] = 0.23          # demo: không lấy hộp điểm thấp làm mẫu dương khi ít ứng viên
     use_m4 = bool(use_m4 and use_anm and namer is not None)
@@ -99,18 +108,23 @@ def count(engine, namer, image, text, use_cpe=True, use_anm=True, use_ast=True, 
           f"CountGD++ chỉ chữ (B1) **{b1}**{err(b1)}; CountGD++ + mẫu top-3 (B2) **{b2}**{err(b2)}.\n\n"
           + base.describe(res, cfg))
     cc = res.get("clip_check")
-    if cc is not None:
+    if cc is not None and cc.get("mode") == "color":
+        n_drop = len(res["clip_dropped"])
+        md += (f"\n\n**Bước bổ sung - CLIP kiểm tra màu.** CountGD++ gần như bỏ qua màu trong \"{text}\", nên CLIP "
+               f"so từng hộp (xét {cc['checked']} hộp) với \"{text}\" và các tên đổi màu. Bỏ **{n_drop}** hộp CLIP thấy "
+               f"giống màu khác hơn, còn {res['count']}. Bước này chưa được đánh giá trên FSC-147.")
+    elif cc is not None:
         if res["clip_dropped"]:
             names = {}
             for d in res["clip_dropped"]:
                 names[d["text"]] = names.get(d["text"], 0) + 1
             top = ", ".join(f"{k} ({v})" for k, v in sorted(names.items(), key=lambda kv: -kv[1])[:5])
-            md += (f"\n\n**Thử nghiệm - CLIP kiểm tra từng hộp.** Xét {cc['checked']} hộp, chia hai nhóm theo độ "
+            md += (f"\n\n**Bước bổ sung - CLIP kiểm tra từng hộp.** Xét {cc['checked']} hộp, chia hai nhóm theo độ "
                    f"khớp với \"{text}\" (chênh {cc['gap']:.3f}); CLIP gọi nhóm thấp là \"{cc.get('group_name', '')}\". "
                    f"Bỏ **{len(res['clip_dropped'])}** hộp khớp tên đó hơn \"{text}\": {top}. "
                    f"Số đếm sau bước này là {res['count']}. Bước này chưa được đánh giá trên tập dữ liệu nào.")
         else:
-            md += (f"\n\n**Thử nghiệm - CLIP kiểm tra từng hộp.** Xét {cc['checked']} hộp, không bỏ hộp nào "
+            md += (f"\n\n**Bước bổ sung - CLIP kiểm tra từng hộp.** Xét {cc['checked']} hộp, không bỏ hộp nào "
                    f"(độ khớp với \"{text}\" chênh giữa hai nhóm {cc['gap']:.3f}, dưới ngưỡng thì coi như cùng loại).")
     img = draw(image, res["boxes"], res["pos_boxes"], [(n["text"], n["boxes"]) for n in res["negs"]],
                [(d["text"], d["box"]) for d in res.get("clip_dropped", [])])
@@ -159,8 +173,8 @@ def build_ui(engine, namer=None, mock=False):
                                value=rows[0][0] if rows else None)
                 text = gr.Textbox(label="What would you like to count?", value=rows[0][1] if rows else "")
                 gt = gr.Number(label="Số lượng thật, nếu biết (để trống nếu không biết)", value=None, precision=0)
-                use_verify = gr.Checkbox(value=False, interactive=verifier is not None,
-                                         label="Thử nghiệm: CLIP kiểm tra từng hộp (chưa đánh giá trên tập dữ liệu)"
+                use_verify = gr.Checkbox(value=verifier is not None, interactive=verifier is not None,
+                                         label="Bước bổ sung: CLIP kiểm tra từng hộp (chưa đánh giá trên FSC-147)"
                                                + ("" if verifier is not None else " - cần CLIP thật"))
                 with gr.Accordion("Thành phần và tham số", open=False):
                     with gr.Row():
