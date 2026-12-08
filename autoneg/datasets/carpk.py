@@ -7,9 +7,18 @@ from __future__ import annotations
 import argparse
 
 
-def load(split: str = "test", root=None):
-    """Trả list[CountSample] (autoneg.types.CountSample)."""
-    raise NotImplementedError("P4.2 datasets.carpk — Minh")
+def load(split: str = "test", root=None, text: str = "car"):
+    """Đọc bản CARPK test đã xuất ra file (scripts/dump_carpk.py): images/*.jpg và counts.json."""
+    import json
+    from pathlib import Path
+
+    from ..paths import data_root
+
+    base = Path(root or data_root() / "carpk") / split
+    counts = json.loads((base / "counts.json").read_text())
+    return [dict(image_path=str(base / "images" / f), image_id=Path(f).stem, text=text, gt_count=int(c),
+                 gt_points=None, gt_boxes=None, distractor_texts=[], meta=dict(split=split))
+            for f, c in sorted(counts.items())]
 
 
 def check(samples) -> None:

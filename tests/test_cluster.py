@@ -52,3 +52,19 @@ def test_identical_embeddings():
     E = np.ones((6, 256))
     labels = cluster(E, method="spectral")
     assert len(set(labels)) == 1
+
+
+def test_selftune_splits_high_cosine_groups():
+    """Như embedding thật của CountGD++: mọi cặp cos > 0.9 nhưng vẫn có 2 nhóm. Đồ thị cos thô gộp thành 1."""
+    import numpy as np
+    from autoneg.cluster import cluster
+    rng = np.random.default_rng(0)
+    base = rng.normal(size=64)
+    a, b = base + 0.25 * rng.normal(size=64), base + 0.25 * rng.normal(size=64)
+    E = np.vstack([a + 0.03 * rng.normal(size=(15, 64)), b + 0.03 * rng.normal(size=(10, 64))])
+    En = E / np.linalg.norm(E, axis=1, keepdims=True)
+    assert (En @ En.T).min() > 0.9
+    assert len(set(cluster(E, affinity="cos"))) == 1
+    lab = cluster(E, affinity="selftune")
+    assert len(set(lab)) == 2
+    assert len(set(lab[:15])) == 1 and len(set(lab[15:])) == 1

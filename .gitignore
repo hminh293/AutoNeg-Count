@@ -31,3 +31,12 @@ Thumbs.db
 # Modal / bí mật
 .env
 *.secret
+
+# Kết quả chạy trên Modal: chỉ giữ bảng tổng hợp và số đếm từng ảnh (per_image.csv)
+results_modal/logs/
+results_modal/**/vis/
+results_modal/**/boxes/
+results_modal/**/chunks/
+results_modal/**/*.jsonl
+results_modal/**/*.log
+results_modal/v1_cos_fsc147_val_m1m2_m3

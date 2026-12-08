@@ -1,0 +1,6 @@
+m1_spectral_score_size_a1_n30_t0.15 trên FSC-147 val: 1286 ảnh
+M1 đổi mẫu so với B2 ở 21.6% ảnh
+
+m1_spectral_score_size_a1_n30_t0.15 MAE   13.68  RMSE   63.46  Bias   -3.97  Đếm dư  50.2%
+m1_spectral_score_size_a1_n30_t0.15_m3 MAE   13.56  RMSE   65.44  Bias  -12.18  Đếm dư  17.0%
+b1_m3                        MAE   17.43  RMSE   78.48  Bias  -15.68  Đếm dư  18.6%

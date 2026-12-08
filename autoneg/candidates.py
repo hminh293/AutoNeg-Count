@@ -18,5 +18,25 @@ def cxcywh_norm_to_xyxy_pixel(boxes: np.ndarray, hw) -> np.ndarray:
 
 
 def build_candidates(p1: Pass1Output, tau_low: float = 0.15, N: int = 30) -> Candidates:
-    """Lọc điểm > tau_low trong topN_idx, giữ tối đa N, sắp giảm theo điểm."""
-    raise NotImplementedError("S7 build_candidates — làm chung")
+    """Lọc điểm > tau_low trong topN_idx, giữ tối đa N, sắp giảm theo điểm.
+    Kết quả có thêm khoá "query_idx": chỉ số query (0..899) của từng ứng viên."""
+    scores_all = np.asarray(p1["probs_text"], dtype=float)
+    if scores_all.ndim == 2:
+        scores_all = scores_all.max(axis=1)
+    top = np.asarray(p1["topN_idx"], dtype=int)
+    emb = np.asarray(p1["emb"])
+    order = np.argsort(-scores_all[top], kind="stable")
+    keep = [k for k in order if scores_all[top[k]] > tau_low][:N]
+    q = top[keep]
+    return Candidates(boxes_xyxy=cxcywh_norm_to_xyxy_pixel(np.asarray(p1["boxes"])[q], p1["image_hw"]),
+                      scores=scores_all[q], emb=emb[keep], query_idx=q)
+
+
+def candidates_from_cache(cache: dict, tau_low: float = 0.15, N: int = 30) -> Candidates:
+    """Cache .npz của run_baselines.py (topN_idx, boxes, score_cls, emb_query, image_hw) -> Candidates.
+    Cache đã sắp giảm theo score_cls."""
+    scores = np.asarray(cache["score_cls"], dtype=float)
+    keep = [i for i in range(min(N, len(scores))) if scores[i] > tau_low]
+    return Candidates(boxes_xyxy=cxcywh_norm_to_xyxy_pixel(np.asarray(cache["boxes"])[keep], cache["image_hw"]),
+                      scores=scores[keep], emb=np.asarray(cache["emb_query"])[keep].astype(np.float32),
+                      query_idx=np.asarray(cache["topN_idx"])[keep].astype(int), rank=np.array(keep, dtype=int))

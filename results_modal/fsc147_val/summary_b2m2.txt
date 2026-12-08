@@ -1,0 +1,19 @@
+b2m2 trên FSC-147 val: 1286 ảnh
+M2 tìm được lớp âm ở 7.1% ảnh, trung bình 0.07 lớp âm/ảnh, ở các ảnh có lớp âm M2 loại trung bình 1.2 hộp
+
+b2m2                     MAE   15.93  RMSE   69.80  Bias   -6.58  Đếm dư  47.3%
+                         riêng 91 ảnh có lớp âm: MAE 4.78, Bias +2.63
+b2m2_m3                  MAE   14.97  RMSE   70.15  Bias  -13.65  Đếm dư  16.3%
+                         riêng 91 ảnh có lớp âm: MAE 3.09, Bias -1.00
+b2m2_m3_gate             MAE   14.97  RMSE   70.15  Bias  -13.65  Đếm dư  16.3%
+                         riêng 91 ảnh có lớp âm: MAE 3.09, Bias -1.00
+
+Quét ngưỡng cổng an toàn (tỉ lệ hộp bị loại tối đa), MAE của b2m2_m3 có cổng:
+  r_max 0.2: MAE 14.95, tắt lớp âm ở 2 ảnh
+  r_max 0.3: MAE 14.95, tắt lớp âm ở 2 ảnh
+  r_max 0.4: MAE 14.96, tắt lớp âm ở 1 ảnh
+  r_max 0.5: MAE 14.97, tắt lớp âm ở 0 ảnh
+  r_max 0.6: MAE 14.97, tắt lớp âm ở 0 ảnh
+  r_max 0.7: MAE 14.97, tắt lớp âm ở 0 ảnh
+  r_max 0.8: MAE 14.97, tắt lớp âm ở 0 ảnh
+  r_max 1.0: MAE 14.97, tắt lớp âm ở 0 ảnh

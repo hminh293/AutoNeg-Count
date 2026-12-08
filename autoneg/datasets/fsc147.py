@@ -14,7 +14,43 @@ import argparse
 
 def load(split: str = "val", json_path=None, image_root=None):
     """Trả list[CountSample] (autoneg.types.CountSample)."""
-    raise NotImplementedError("P1.6 datasets.fsc147 — Minh")
+    import json
+    from collections import defaultdict
+    from pathlib import Path
+
+    import numpy as np
+
+    from ..paths import countse_root, fsc147_root
+
+    if json_path is None:
+        json_path = countse_root() / "data" / "fsc147_gdino" / "fsc147_coco" / f"coco_{split}_exemplars.json"
+    if image_root is None:
+        image_root = fsc147_root() / "images_384_VarV2"
+
+    with open(json_path, encoding="utf-8") as f:
+        data = json.load(f)
+    cat_name = {c["id"]: c["name"] for c in data["categories"]}
+
+    anns_by_image = defaultdict(list)
+    for a in data["annotations"]:
+        anns_by_image[a["image_id"]].append(a)
+
+    samples = []
+    for im in data["images"]:
+        anns = anns_by_image[im["id"]]
+        # điểm GT được lưu dạng hộp 2x2 quanh điểm, exemplar là các hộp lớn hơn
+        points = np.array([[a["bbox"][0] + 1, a["bbox"][1] + 1] for a in anns if a["area"] == 4], dtype=float)
+        samples.append(dict(
+            image_path=str(Path(image_root) / im["file_name"]),
+            image_id=str(im["id"]),
+            text=cat_name[anns[0]["category_id"]] if anns else "",
+            gt_count=int(len(points)),
+            gt_points=points.reshape(-1, 2),
+            gt_boxes=None,
+            distractor_texts=[],
+            meta=dict(file_name=im["file_name"], split=split),
+        ))
+    return samples
 
 
 def check(samples) -> None:

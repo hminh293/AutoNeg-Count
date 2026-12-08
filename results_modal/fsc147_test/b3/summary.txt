@@ -1,0 +1,2 @@
+B3 trên FSC-147 test: 1190 ảnh
+MAE 9.19  RMSE 95.90  NAE 0.090  SRE 2.417  Bias -1.74  Over 38.6%

@@ -1,0 +1,9 @@
+m1 trên FSC-147 val: 1286 ảnh
+M1 đổi mẫu so với B2 ở 20.4% ảnh
+
+m1                           MAE   13.70  RMSE   63.47  Bias   -4.00  Đếm dư  50.2%
+m1_m3                        MAE   13.59  RMSE   65.45  Bias  -12.20  Đếm dư  17.1%
+b1_m3                        MAE   17.43  RMSE   78.48  Bias  -15.68  Đếm dư  18.6%
+b2_m3                        MAE   14.92  RMSE   70.13  Bias  -13.65  Đếm dư  15.9%
+
+Kiểm tra B2 chạy lại: khớp 100.0% ảnh, lệch trung bình 0.00

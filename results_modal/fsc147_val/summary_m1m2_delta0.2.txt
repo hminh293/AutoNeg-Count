@@ -1,0 +1,19 @@
+m1m2_delta0.2 trên FSC-147 val: 1286 ảnh
+M2 tìm được lớp âm ở 10.5% ảnh, trung bình 0.11 lớp âm/ảnh, ở các ảnh có lớp âm M2 loại trung bình 2.0 hộp
+
+m1m2_delta0.2            MAE   13.86  RMSE   63.58  Bias   -4.20  Đếm dư  48.4%
+                         riêng 135 ảnh có lớp âm: MAE 5.93, Bias -0.36
+m1m2_delta0.2_m3         MAE   13.68  RMSE   65.42  Bias  -12.23  Đếm dư  17.7%
+                         riêng 135 ảnh có lớp âm: MAE 5.44, Bias -3.88
+m1m2_delta0.2_m3_gate    MAE   13.65  RMSE   65.40  Bias  -12.19  Đếm dư  17.7%
+                         riêng 135 ảnh có lớp âm: MAE 5.11, Bias -3.56
+
+Quét ngưỡng cổng an toàn (tỉ lệ hộp bị loại tối đa), MAE của m1m2_delta0.2_m3 có cổng:
+  r_max 0.2: MAE 13.59, tắt lớp âm ở 10 ảnh
+  r_max 0.3: MAE 13.61, tắt lớp âm ở 7 ảnh
+  r_max 0.4: MAE 13.62, tắt lớp âm ở 6 ảnh
+  r_max 0.5: MAE 13.65, tắt lớp âm ở 2 ảnh
+  r_max 0.6: MAE 13.67, tắt lớp âm ở 1 ảnh
+  r_max 0.7: MAE 13.67, tắt lớp âm ở 1 ảnh
+  r_max 0.8: MAE 13.68, tắt lớp âm ở 0 ảnh
+  r_max 1.0: MAE 13.68, tắt lớp âm ở 0 ảnh

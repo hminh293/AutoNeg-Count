@@ -49,3 +49,11 @@ def test_pick_threshold_modes():
 
 def test_empty_scores_fallback_fixed():
     assert pick_threshold(np.array([]), Cfg(mode="otsu", tau=0.23)) == 0.23
+
+
+def test_m3_gate():
+    from autoneg.threshold import m3_gate
+    assert m3_gate(100, 90) == 90          # cắt 10%: giữ M3
+    assert m3_gate(100, 50) == 100         # cắt 50%: quay về M1
+    assert m3_gate(0, 0) == 0
+    assert list(m3_gate([10, 200], [9, 100])) == [9, 200]

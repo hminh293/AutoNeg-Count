@@ -8,8 +8,9 @@ import argparse
 
 
 def load(root=None):
-    """Trả list[CountSample] (autoneg.types.CountSample)."""
-    raise NotImplementedError("S1 datasets.bloodcell — Bi Anh")
+    """Trả list[CountSample]. root: thư mục chứa ảnh (mặc định ngay cạnh file nhãn)."""
+    from .coco_multiclass import load_coco
+    return load_coco("blood_cell_detection", root)
 
 
 def check(samples) -> None:

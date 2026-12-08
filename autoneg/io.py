@@ -35,3 +35,43 @@ def read_per_image(path: str | Path) -> List[Dict[str, Any]]:
             r[k] = int(r[k])
         r["time_s"] = float(r["time_s"])
     return rows
+
+
+# ---------------------------------------------------------------- chạy chia phần (shard) trên nhiều máy
+
+def add_shard_args(ap) -> None:
+    ap.add_argument("--shard", type=int, default=0, help="phần thứ mấy (0..num_shards-1)")
+    ap.add_argument("--num_shards", type=int, default=1, help="chia tập ảnh thành bao nhiêu phần chạy song song")
+
+
+def shard_select(samples: list, args) -> list:
+    """Phần ảnh của máy này. Không chia thì trả nguyên danh sách."""
+    if getattr(args, "num_shards", 1) > 1:
+        return samples[args.shard::args.num_shards]
+    return samples
+
+
+def is_partial(args) -> bool:
+    """Đang chạy một phần: chỉ ghi tiến độ, không gộp kết quả (bước gộp chạy sau khi mọi phần xong)."""
+    return getattr(args, "num_shards", 1) > 1
+
+
+def progress_file(work: str | Path, args) -> Path:
+    """Mỗi phần ghi một file tiến độ riêng để các máy không ghi đè lên nhau."""
+    work = Path(work)
+    if is_partial(args):
+        return work / f"progress_{args.shard}of{args.num_shards}.jsonl"
+    return work / "progress.jsonl"
+
+
+def load_progress(work: str | Path) -> Dict[str, Dict[str, Any]]:
+    """Gộp mọi file tiến độ trong thư mục (bản chạy thường và các phần). Dòng sau ghi đè dòng trước."""
+    done: Dict[str, Dict[str, Any]] = {}
+    work = Path(work)
+    files = sorted(work.glob("progress*.jsonl"), key=lambda p: (p.name != "progress.jsonl", p.name))
+    for p in files:
+        for line in p.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                r = json.loads(line)
+                done[str(r["image_id"])] = {**done.get(str(r["image_id"]), {}), **r}
+    return done

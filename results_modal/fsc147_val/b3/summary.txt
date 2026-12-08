@@ -1,0 +1,2 @@
+B3 trên FSC-147 val: 1286 ảnh
+MAE 8.25  RMSE 50.23  NAE 0.084  SRE 2.167  Bias -3.39  Over 33.2%

@@ -1,1 +1,242 @@
-{}
+{
+ "ant": [
+  "spider",
+  "beetle"
+ ],
+ "bird": [
+  "leaf",
+  "kite"
+ ],
+ "book": [
+  "box",
+  "notebook"
+ ],
+ "bottle cap": [
+  "coin",
+  "button"
+ ],
+ "bullet": [
+  "pen",
+  "battery"
+ ],
+ "camel": [
+  "horse",
+  "rock"
+ ],
+ "chair": [
+  "table",
+  "stool"
+ ],
+ "chicken wing": [
+  "sausage",
+  "bread"
+ ],
+ "donut": [
+  "bagel",
+  "cookie"
+ ],
+ "donut holder": [
+  "tray",
+  "box"
+ ],
+ "flamingo": [
+  "heron",
+  "pink flower"
+ ],
+ "flower": [
+  "leaf",
+  "butterfly"
+ ],
+ "flower pot": [
+  "bucket",
+  "cup"
+ ],
+ "grape": [
+  "blueberry",
+  "olive"
+ ],
+ "horse": [
+  "cow",
+  "dog"
+ ],
+ "kiwi": [
+  "potato",
+  "egg"
+ ],
+ "milk carton": [
+  "juice box",
+  "book"
+ ],
+ "oyster": [
+  "rock",
+  "clam"
+ ],
+ "oyster shell": [
+  "rock",
+  "clam"
+ ],
+ "package of fresh cut fruit": [
+  "box",
+  "salad"
+ ],
+ "peach": [
+  "apple",
+  "orange"
+ ],
+ "pill": [
+  "candy",
+  "bead"
+ ],
+ "polka dot": [
+  "button",
+  "hole"
+ ],
+ "prawn cracker": [
+  "chip",
+  "cookie"
+ ],
+ "sausage": [
+  "hot dog",
+  "bread"
+ ],
+ "seagull": [
+  "pigeon",
+  "duck"
+ ],
+ "shallot": [
+  "onion",
+  "garlic"
+ ],
+ "shirt": [
+  "towel",
+  "jacket"
+ ],
+ "skateboard": [
+  "surfboard",
+  "snowboard"
+ ],
+ "toilet paper roll": [
+  "paper towel",
+  "cup"
+ ],
+ "apple": [
+  "tomato",
+  "peach"
+ ],
+ "candy piece": [
+  "pill",
+  "bead"
+ ],
+ "carrom board piece": [
+  "coin",
+  "button"
+ ],
+ "cashew nut": [
+  "peanut",
+  "almond"
+ ],
+ "comic book": [
+  "magazine",
+  "poster"
+ ],
+ "crab cake": [
+  "cookie",
+  "bread"
+ ],
+ "deer": [
+  "horse",
+  "goat"
+ ],
+ "egg": [
+  "ball",
+  "potato"
+ ],
+ "elephant": [
+  "rock",
+  "rhinoceros"
+ ],
+ "finger food": [
+  "cookie",
+  "bread"
+ ],
+ "green pea": [
+  "bean",
+  "grape"
+ ],
+ "hot air balloon": [
+  "kite",
+  "umbrella"
+ ],
+ "keyboard key": [
+  "button",
+  "tile"
+ ],
+ "lego": [
+  "block",
+  "toy"
+ ],
+ "marble": [
+  "bead",
+  "ball"
+ ],
+ "marker": [
+  "pen",
+  "pencil"
+ ],
+ "nail polish": [
+  "perfume bottle",
+  "lipstick"
+ ],
+ "potato chip": [
+  "cracker",
+  "cookie"
+ ],
+ "red bean": [
+  "coffee bean",
+  "pea"
+ ],
+ "round dessert": [
+  "cookie",
+  "cake"
+ ],
+ "sauce bottle": [
+  "water bottle",
+  "can"
+ ],
+ "sea shell": [
+  "rock",
+  "pebble"
+ ],
+ "sheep": [
+  "goat",
+  "rock"
+ ],
+ "ski": [
+  "pole",
+  "snowboard"
+ ],
+ "stamp": [
+  "sticker",
+  "card"
+ ],
+ "sticky note": [
+  "paper",
+  "card"
+ ],
+ "strawberry": [
+  "raspberry",
+  "cherry"
+ ],
+ "sunglasses": [
+  "glasses",
+  "watch"
+ ],
+ "tree log": [
+  "branch",
+  "rock"
+ ],
+ "watch": [
+  "bracelet",
+  "clock"
+ ]
+}

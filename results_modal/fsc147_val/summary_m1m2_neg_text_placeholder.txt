@@ -1,0 +1,19 @@
+m1m2_neg_text_placeholder trên FSC-147 val: 1286 ảnh
+M2 tìm được lớp âm ở 6.4% ảnh, trung bình 0.06 lớp âm/ảnh, ở các ảnh có lớp âm M2 loại trung bình 2.1 hộp
+
+m1m2_neg_text_placeholder MAE   13.75  RMSE   63.48  Bias   -4.08  Đếm dư  48.8%
+                         riêng 82 ảnh có lớp âm: MAE 5.09, Bias +1.91
+m1m2_neg_text_placeholder_m3 MAE   13.66  RMSE   65.47  Bias  -12.28  Đếm dư  16.8%
+                         riêng 82 ảnh có lớp âm: MAE 3.21, Bias -1.99
+m1m2_neg_text_placeholder_m3_gate MAE   13.64  RMSE   65.46  Bias  -12.27  Đếm dư  16.9%
+                         riêng 82 ảnh có lớp âm: MAE 3.02, Bias -1.78
+
+Quét ngưỡng cổng an toàn (tỉ lệ hộp bị loại tối đa), MAE của m1m2_neg_text_placeholder_m3 có cổng:
+  r_max 0.2: MAE 13.61, tắt lớp âm ở 11 ảnh
+  r_max 0.3: MAE 13.62, tắt lớp âm ở 6 ảnh
+  r_max 0.4: MAE 13.64, tắt lớp âm ở 3 ảnh
+  r_max 0.5: MAE 13.64, tắt lớp âm ở 2 ảnh
+  r_max 0.6: MAE 13.66, tắt lớp âm ở 0 ảnh
+  r_max 0.7: MAE 13.66, tắt lớp âm ở 0 ảnh
+  r_max 0.8: MAE 13.66, tắt lớp âm ở 0 ảnh
+  r_max 1.0: MAE 13.66, tắt lớp âm ở 0 ảnh

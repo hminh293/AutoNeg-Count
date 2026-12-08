@@ -1,0 +1,19 @@
+m1m2_K_neg1 trên FSC-147 val: 1286 ảnh
+M2 tìm được lớp âm ở 6.4% ảnh, trung bình 0.06 lớp âm/ảnh, ở các ảnh có lớp âm M2 loại trung bình 1.1 hộp
+
+m1m2_K_neg1              MAE   13.73  RMSE   63.48  Bias   -4.01  Đếm dư  49.7%
+                         riêng 82 ảnh có lớp âm: MAE 4.84, Bias +2.99
+m1m2_K_neg1_m3           MAE   13.63  RMSE   65.46  Bias  -12.20  Đếm dư  17.5%
+                         riêng 82 ảnh có lớp âm: MAE 2.76, Bias -0.73
+m1m2_K_neg1_m3_gate      MAE   13.63  RMSE   65.46  Bias  -12.20  Đếm dư  17.5%
+                         riêng 82 ảnh có lớp âm: MAE 2.76, Bias -0.73
+
+Quét ngưỡng cổng an toàn (tỉ lệ hộp bị loại tối đa), MAE của m1m2_K_neg1_m3 có cổng:
+  r_max 0.2: MAE 13.62, tắt lớp âm ở 1 ảnh
+  r_max 0.3: MAE 13.62, tắt lớp âm ở 1 ảnh
+  r_max 0.4: MAE 13.62, tắt lớp âm ở 1 ảnh
+  r_max 0.5: MAE 13.63, tắt lớp âm ở 0 ảnh
+  r_max 0.6: MAE 13.63, tắt lớp âm ở 0 ảnh
+  r_max 0.7: MAE 13.63, tắt lớp âm ở 0 ảnh
+  r_max 0.8: MAE 13.63, tắt lớp âm ở 0 ảnh
+  r_max 1.0: MAE 13.63, tắt lớp âm ở 0 ảnh

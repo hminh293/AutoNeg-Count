@@ -8,8 +8,9 @@ import argparse
 
 
 def load(root=None):
-    """Trả list[CountSample] (autoneg.types.CountSample)."""
-    raise NotImplementedError("S1 datasets.omnicount — Bi Anh")
+    """Trả list[CountSample]. root: thư mục chứa ảnh (mặc định ngay cạnh file nhãn)."""
+    from .coco_multiclass import load_coco
+    return load_coco("omnicount_fruits_test", root)
 
 
 def check(samples) -> None:

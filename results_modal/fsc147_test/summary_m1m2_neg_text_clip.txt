@@ -1,0 +1,20 @@
+m1m2_neg_text_clip trên FSC-147 test: 1190 ảnh
+M2 tìm được lớp âm ở 5.9% ảnh, trung bình 0.06 lớp âm/ảnh, ở các ảnh có lớp âm M2 loại trung bình 1.8 hộp
+
+m1m2_neg_text_clip       MAE   12.76  RMSE   99.17  Bias   -0.76  Đếm dư  54.1%
+                         riêng 70 ảnh có lớp âm: MAE 3.34, Bias +0.91
+m1m2_neg_text_clip_m3    MAE   12.21  RMSE   99.42  Bias   -8.58  Đếm dư  18.4%
+                         riêng 70 ảnh có lớp âm: MAE 3.66, Bias -3.03
+m1m2_neg_text_clip_m3_gate MAE   12.18  RMSE   99.42  Bias   -8.55  Đếm dư  18.4%
+                         riêng 70 ảnh có lớp âm: MAE 3.19, Bias -2.56
+
+Quét ngưỡng cổng an toàn (tỉ lệ hộp bị loại tối đa), MAE của m1m2_neg_text_clip_m3 có cổng:
+  r_max 0.2: MAE 12.16, tắt lớp âm ở 8 ảnh
+  r_max 0.3: MAE 12.17, tắt lớp âm ở 5 ảnh
+  r_max 0.4: MAE 12.17, tắt lớp âm ở 4 ảnh
+  r_max 0.5: MAE 12.18, tắt lớp âm ở 3 ảnh
+  r_max 0.6: MAE 12.18, tắt lớp âm ở 2 ảnh
+  r_max 0.7: MAE 12.18, tắt lớp âm ở 2 ảnh
+  r_max 0.8: MAE 12.18, tắt lớp âm ở 2 ảnh
+  r_max 1.0: MAE 12.21, tắt lớp âm ở 0 ảnh
+M4 bỏ 17 lớp âm vì CLIP cho là giống lớp cần đếm

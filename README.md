@@ -82,10 +82,43 @@ Chi tiết, bẫy cài đặt và fallback deformable attention: [environment/RE
 
 ## Chạy
 
+Thứ tự chạy trên FSC-147 (mỗi bước đọc kết quả của bước trước, đều chạy tiếp được khi bị ngắt):
+
 ```bash
-python scripts/run_eval.py --config configs/b2_fsc147_val.yaml          # một thí nghiệm → results/<dataset>/<method>/per_image.csv
-python scripts/make_tables.py --results results/ --out results/tables/  # gộp bảng + CI
+python scripts/run_baselines.py --split val        # B1, B2 + cache lượt 1
+python scripts/run_countse_eval.py --split val     # B3 CountSE
+python scripts/run_m1_m3.py --split val --with_b2  # M1, M1+M3, B1+M3, B2+M3
+python scripts/run_autoneg.py --split val          # M1+M2, AutoNeg-Count đầy đủ (M1+M2+M3)
+python scripts/compare_baselines.py --split val    # bảng so sánh + bootstrap cặp
+python scripts/analyze_errors.py --split val       # lỗi theo mật độ
 ```
+
+Notebook Colab tương ứng: `chay_full_baseline_colab`, `chay_m1_m3_colab`, `chay_autoneg_full_colab`.
+
+Ảnh có nhiều lớp dễ nhầm (tế bào máu, OmniCount trái cây), notebook `chay_da_lop_colab`:
+
+```bash
+python scripts/run_multiclass.py --dataset bloodcell --images <thư mục ảnh>
+```
+
+Web demo (Gradio): `python scripts/demo_app.py --share` trên Colab GPU, hoặc mở `notebooks/web_demo_colab.ipynb`.
+Thử giao diện trên máy không có GPU: `python scripts/demo_app.py --mock`.
+
+### Chạy tất cả trên Modal
+
+`modal_app.py` chạy cả hai phần trên GPU của Modal, nhiều tác vụ song song:
+
+- tái lập bài báo CountGD++ bằng code gốc của tác giả (`scripts/run_paper_countgdpp.py`): FSCD-147 ba thiết lập, tế bào máu, OmniCount, ShanghaiTech, CARPK;
+- AutoNeg-Count và các baseline trên FSC-147 val/test, ablation trên val, ảnh nhiều lớp.
+
+```bash
+modal run modal_app.py --stage prepare          # tải trọng số và dữ liệu vào volume autoneg-data (một lần)
+modal run modal_app.py --stage smoke            # 3 ảnh mỗi tác vụ, bắt lỗi môi trường
+modal run --detach modal_app.py --stage all     # chạy đầy đủ, tắt máy vẫn chạy
+modal volume get autoneg-data results ./results_modal
+```
+
+Tổng hợp nằm ở `results/REPORT.md` trong volume (`scripts/make_report.py`).
 
 ## Quy tắc (tóm tắt — đầy đủ ở docs/CONTRIBUTING.md)
 1. Không sửa `third_party/` trực tiếp; thay đổi lưu thành `patches/*.patch`.

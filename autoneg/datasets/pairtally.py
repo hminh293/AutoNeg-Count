@@ -7,9 +7,39 @@ from __future__ import annotations
 import argparse
 
 
-def load(root=None):
-    """Trả list[CountSample] (autoneg.types.CountSample)."""
-    raise NotImplementedError("S1 datasets.pairtally — Bi Anh")
+def load(root=None, annotations="pairtally_annotations_simple.json"):
+    """Mỗi ảnh có 2 loại vật giống nhau -> 2 mẫu: đếm loại này, loại kia là vật gây nhầm.
+    root mặc định $DATA_ROOT/pairtally (annotations/ và images/ như repo PairTally_Benchmark)."""
+    import json
+    import os
+    from pathlib import Path
+
+    import numpy as np
+
+    from ..paths import data_root
+
+    root = Path(root or data_root() / "pairtally")
+    data = json.loads((root / "annotations" / annotations).read_text(encoding="utf-8"))
+    files = {}
+    for d, _, fs in os.walk(root / "images"):
+        for f in fs:
+            files.setdefault(f, str(Path(d) / f))
+
+    def pts(v):
+        v = json.loads(v) if isinstance(v, str) else v
+        return np.asarray(v, float).reshape(-1, 2)
+
+    samples = []
+    for name, a in data.items():
+        p, n = pts(a["points"]), pts(a["negative_points"])
+        for k, (text, mine, other, other_text) in enumerate(
+                ((a["positive_prompt"], p, n, a["negative_prompt"]), (a["negative_prompt"], n, p, a["positive_prompt"]))):
+            samples.append(dict(
+                image_path=files.get(name, str(root / "images" / name)), image_id=f"{Path(name).stem}_{k}",
+                text=text, gt_count=int(len(mine)), gt_points=mine, gt_boxes=None, distractor_texts=[other_text],
+                meta=dict(file_name=name, distractor_points=other),
+            ))
+    return samples
 
 
 def check(samples) -> None:

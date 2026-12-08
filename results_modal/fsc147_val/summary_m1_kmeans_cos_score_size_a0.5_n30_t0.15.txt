@@ -1,0 +1,6 @@
+m1_kmeans_cos_score_size_a0.5_n30_t0.15 trên FSC-147 val: 1286 ảnh
+M1 đổi mẫu so với B2 ở 18.2% ảnh
+
+m1_kmeans_cos_score_size_a0.5_n30_t0.15 MAE   13.70  RMSE   63.47  Bias   -4.00  Đếm dư  50.2%
+m1_kmeans_cos_score_size_a0.5_n30_t0.15_m3 MAE   13.59  RMSE   65.45  Bias  -12.20  Đếm dư  17.3%
+b1_m3                        MAE   17.43  RMSE   78.48  Bias  -15.68  Đếm dư  18.6%
