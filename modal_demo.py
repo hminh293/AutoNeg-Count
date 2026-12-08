@@ -36,7 +36,7 @@ image = (
         "transformers==4.39.1", "numpy==1.26.4", "timm", "addict", "yapf==0.40.1", "pycocotools",
         "opencv-python-headless<4.11", "scipy<1.15", "scikit-learn<1.7", "pandas<2.3", "pyyaml", "termcolor",
         "matplotlib<3.10", "colorlog", "filetype", "segment-anything", "pyarrow<17",
-        "huggingface_hub<1", "pillow<11", "gradio>=5,<6", "fastapi", "gdown",
+        "huggingface_hub<1", "pillow<11", "gradio>=5,<6", "fastapi", "gdown", "sentencepiece", "protobuf<5",
     )
     .env({"PYTHONUNBUFFERED": "1", "MPLBACKEND": "Agg", "LOKY_MAX_CPU_COUNT": "4", "TOKENIZERS_PARALLELISM": "false"})
     .add_local_dir(LOCAL_REPO, "/root/repo", ignore=IGNORE)
@@ -113,8 +113,13 @@ def prepare_demo():
         from transformers import CLIPModel, CLIPProcessor
         CLIPModel.from_pretrained("openai/clip-vit-base-patch16").save_pretrained(clip)
         CLIPProcessor.from_pretrained("openai/clip-vit-base-patch16").save_pretrained(clip)
+    sig = v / "siglip-so400m-patch14-384"
+    if not (sig / "config.json").exists():
+        from transformers import SiglipModel, SiglipProcessor
+        SiglipModel.from_pretrained("google/siglip-so400m-patch14-384").save_pretrained(sig)
+        SiglipProcessor.from_pretrained("google/siglip-so400m-patch14-384").save_pretrained(sig)
     vol.commit()
-    st = {p.name: p.exists() and (p.stat().st_size if p.is_file() else True) for p in (ck, bert, clip)}
+    st = {p.name: p.exists() and (p.stat().st_size if p.is_file() else True) for p in (ck, bert, clip, sig)}
     print("STATUS", st, flush=True)
     return st
 
@@ -139,3 +144,13 @@ def diag3():
     sys.path[:0] = [str(repo), str(repo / "scripts")]
     import diag_fixbug
     diag_fixbug.main()
+
+
+@app.function(image=image, gpu=GPU, volumes={VOL: vol}, cpu=4, memory=16384, timeout=1800)
+def diag4():
+    """So CLIP với SigLIP: modal run modal_demo.py::diag4"""
+    import sys
+    repo = setup_repo()
+    sys.path[:0] = [str(repo), str(repo / "scripts")]
+    import diag_siglip
+    diag_siglip.main()

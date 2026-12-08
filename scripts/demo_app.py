@@ -289,8 +289,14 @@ def load_namer(mock=False):
     """CLIP cho M4. Ưu tiên bản đã tải sẵn trong CKPT_DIR/clip-vit-base-patch16."""
     if mock:
         return MockNamer()
+    import os
+
     from autoneg.naming import ClipNamer
     from autoneg.paths import ckpt_dir
+    if os.environ.get("AUTONEG_NAMER", "clip") == "siglip":     # SigLIP-SO400M (autoneg/siglip.py)
+        from autoneg.siglip import SiglipNamer
+        local = ckpt_dir() / "siglip-so400m-patch14-384"
+        return SiglipNamer(local if (local / "config.json").exists() else None)
     local = ckpt_dir() / "clip-vit-base-patch16"
     return ClipNamer(local if (local / "config.json").exists() else None)
 
