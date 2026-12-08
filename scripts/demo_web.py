@@ -91,6 +91,7 @@ def count(engine, namer, image, text, use_cpe=True, use_anm=True, use_ast=True, 
 
     cfg = pipeline_config(cpe=use_cpe, anm=use_anm, ast=use_ast, gates=use_gates)
     cfg["anm"].update(delta=float(delta), neg_score_min=float(neg_score_min))
+    cfg["cpe"]["min_pos_score"] = 0.23          # demo: không lấy hộp điểm thấp làm mẫu dương khi ít ứng viên
     use_m4 = bool(use_m4 and use_anm and namer is not None)
     cfg["m4"] = use_m4
     res = run_pipeline(engine, engine.load_image(image), text, cfg, namer=namer if use_m4 else None, pil=image,

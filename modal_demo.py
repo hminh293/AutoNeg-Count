@@ -21,7 +21,7 @@ VOL = "/vol"
 GPU = os.environ.get("AUTONEG_GPU", "L4")
 
 app = modal.App("autoneg-demo")
-vol = modal.Volume.from_name("autoneg-data")
+vol = modal.Volume.from_name("autoneg-data", create_if_missing=True)
 
 IGNORE = [
     ".git", "**/.git", "**/__pycache__", ".pytest_cache", ".venv", "results", "results_*", "checkpoints", "data",
@@ -36,7 +36,7 @@ image = (
         "transformers==4.39.1", "numpy==1.26.4", "timm", "addict", "yapf==0.40.1", "pycocotools",
         "opencv-python-headless<4.11", "scipy<1.15", "scikit-learn<1.7", "pandas<2.3", "pyyaml", "termcolor",
         "matplotlib<3.10", "colorlog", "filetype", "segment-anything", "pyarrow<17",
-        "huggingface_hub<1", "pillow<11", "gradio>=5,<6", "fastapi",
+        "huggingface_hub<1", "pillow<11", "gradio>=5,<6", "fastapi", "gdown",
     )
     .env({"PYTHONUNBUFFERED": "1", "MPLBACKEND": "Agg", "LOKY_MAX_CPU_COUNT": "4", "TOKENIZERS_PARALLELISM": "false"})
     .add_local_dir(LOCAL_REPO, "/root/repo", ignore=IGNORE)
@@ -91,3 +91,29 @@ def diag():
     sys.path[:0] = [str(repo), str(repo / "scripts")]
     import diag_clip_verify
     diag_clip_verify.main()
+
+
+@app.function(image=image, volumes={VOL: vol}, cpu=4, memory=16384, timeout=3600)
+def prepare_demo():
+    """Chỉ tải những gì demo cần (trọng số CountGD++, BERT, CLIP), không tải dữ liệu: modal run modal_demo.py::prepare_demo"""
+    import subprocess
+    v = Path(VOL) / "checkpoints"
+    v.mkdir(parents=True, exist_ok=True)
+    ck = v / "countgd_plusplus.pth"
+    if not ck.exists():
+        subprocess.run(f'gdown 1j6N22TtKu2NVcKpgfrf-sJHGeLDqs9hs -O "{ck}"', shell=True, check=False)
+    vol.commit()
+    bert = v / "bert-base-uncased"
+    if not (bert / "config.json").exists():
+        from transformers import BertModel, BertTokenizer
+        BertTokenizer.from_pretrained("bert-base-uncased").save_pretrained(bert)
+        BertModel.from_pretrained("bert-base-uncased").save_pretrained(bert)
+    clip = v / "clip-vit-base-patch16"
+    if not (clip / "config.json").exists():
+        from transformers import CLIPModel, CLIPProcessor
+        CLIPModel.from_pretrained("openai/clip-vit-base-patch16").save_pretrained(clip)
+        CLIPProcessor.from_pretrained("openai/clip-vit-base-patch16").save_pretrained(clip)
+    vol.commit()
+    st = {p.name: p.exists() and (p.stat().st_size if p.is_file() else True) for p in (ck, bert, clip)}
+    print("STATUS", st, flush=True)
+    return st

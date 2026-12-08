@@ -75,6 +75,11 @@ def select_pos_and_negs(cands: dict, cfg, text: str = "", confusers=None):
     m = int(cfg["cpe"]["m"])
     if cfg["cpe"]["enabled"]:
         sel = select_positive(cands, _cpe_cfg(cfg))
+        # ít ứng viên (n <= m) thì select_positive lấy hết, kể cả hộp điểm thấp. min_pos_score (demo đặt 0.23,
+        # giống B2) bỏ các hộp đó. Mặc định None để giữ đúng cấu hình đã chạy ra các số trong báo cáo.
+        mps = cfg["cpe"].get("min_pos_score")
+        if mps is not None:
+            sel["pos_idx"] = [k for k in sel["pos_idx"] if cands["scores"][k] > float(mps)]
     else:
         pos_idx = [k for k in range(min(m, n)) if cands["scores"][k] > tau]
         labels = np.zeros(n, dtype=int)
@@ -195,7 +200,9 @@ def run_pipeline(engine, img_t, text, cfg, p1=None, with_baselines=True, confuse
         scores=np.asarray(score)[keep],
         removed_by_neg=det_norm(p2["boxes"][removed]),
         pos_boxes=to_norm(cands["boxes_xyxy"][pos_idx]),
-        negs=[dict(text=n["text"], score=n["score"], dist=n["dist"], clip_score=n.get("clip_score"),
+        negs_gated=[dict(text=n["text"], score=n["score"], dist=n["dist"],
+                         boxes=to_norm(cands["boxes_xyxy"][n["idx"]])) for n in negs] if anm_gated else [],
+        negs=[] if anm_gated else [dict(text=n["text"], score=n["score"], dist=n["dist"], clip_score=n.get("clip_score"),
                    boxes=to_norm(cands["boxes_xyxy"][n["idx"]])) for n in negs],
         m4_vetoed=[dict(text=n["text"], clip_score=n["clip_score"], clip_pos=n["clip_pos"],
                         boxes=to_norm(cands["boxes_xyxy"][n["idx"]])) for n in vetoed],

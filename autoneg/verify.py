@@ -23,6 +23,7 @@ import numpy as np
 from .naming import PROMPT, too_close
 
 COLORS = ["red", "orange", "yellow", "green", "blue", "purple", "pink", "brown", "black", "white", "gray", "silver"]
+SAME_COLOR = [{"gray", "grey", "silver"}, {"brown", "tan"}, {"pink", "magenta"}]   # không cho đấu nhau
 
 
 def best_split(s: np.ndarray) -> float:
@@ -40,7 +41,8 @@ def best_split(s: np.ndarray) -> float:
 def color_variants(text: str) -> list[str]:
     w = text.lower().split()
     if len(w) > 1 and w[0] in COLORS:
-        return [" ".join([c] + w[1:]) for c in COLORS if c != w[0]]
+        same = next((g for g in SAME_COLOR if w[0] in g), {w[0]})
+        return [" ".join([c] + w[1:]) for c in COLORS if c not in same]
     return []
 
 
@@ -91,7 +93,10 @@ class ClipVerifier:
         if gap < self.gap_min:
             return keep, info
 
-        allowed = [k for k, v in enumerate(self.n.vocab) if not too_close(v, text)]
+        # bỏ tên quá gần tên cần đếm: trùng chữ, hoặc rất giống trong không gian chữ của CLIP (loài con, đồng nghĩa)
+        text_sim = (self.n._positive(text) @ self.n.vocab_emb.T)[0].cpu().numpy()
+        allowed = [k for k, v in enumerate(self.n.vocab)
+                   if not too_close(v, text) and text_sim[k] < self.n.text_sim_max]
         names = [self.n.vocab[k] for k in allowed]
         alt = self.n.vocab_emb[allowed]
         extra = color_variants(text)

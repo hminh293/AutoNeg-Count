@@ -140,8 +140,9 @@ def describe(res, cfg, gt=None) -> str:
     else:
         L.append(f"**M1 tắt.** Mẫu dương là {len(res['pos_boxes'])} hộp điểm cao nhất, giống B2.")
     if cfg["anm"]["enabled"]:
-        if res["negs"]:
-            for i, n in enumerate(res["negs"], 1):
+        shown = res["negs"] or res.get("negs_gated", [])
+        if shown:
+            for i, n in enumerate(shown, 1):
                 name = f" CLIP đặt tên **{n['text']}**." if n.get("text") else ""
                 L.append(f"**M2 - ANM, lớp âm {i}.** {len(n['boxes'])} mẫu, điểm TB {n['score']:.2f}, "
                          f"khác cụm dương {n['dist']:.2f} (ngưỡng {cfg['anm']['delta']}).{name}")

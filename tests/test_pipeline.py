@@ -151,3 +151,10 @@ def test_m4_names_negatives_and_vetoes_positive_lookalike():
     assert res["negs"] and res["negs"][0]["text"] == "look-alike" and res["count"] == 6
     res = run_pipeline(FakeEngine(), FakeImg(), "x", cfg, namer=_Namer(True), pil=object())
     assert not res["negs"] and res["m4_vetoed"] and res["count"] == 11
+
+
+def test_anm_gate_hides_negative_boxes_from_output():
+    cfg = pipeline_config(cpe=True, anm=True, ast=False)
+    cfg["gates"]["anm_r"] = 0.3
+    res = run_pipeline(FakeEngine(), FakeImg(), "x", cfg)
+    assert res["anm_gated"] and res["negs"] == [] and res["negs_gated"]

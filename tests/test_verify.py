@@ -14,3 +14,8 @@ def test_color_variants_only_for_color_prefix():
     v = color_variants("red car")
     assert "white car" in v and "red car" not in v
     assert color_variants("car") == [] and color_variants("strawberry") == []
+
+
+def test_gray_does_not_compete_with_silver():
+    v = color_variants("gray car")
+    assert "silver car" not in v and "grey car" not in v and "red car" in v
