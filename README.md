@@ -16,6 +16,55 @@
 
 ---
 
+## Chạy web demo
+
+Demo có sẵn, chỉ cần mở link: **https://geminiveo4ai57--autoneg-demo-web.us-east.modal.run**
+(sau 5 phút không ai dùng máy tự tắt; lần mở đầu tiên sau đó chờ 1-2 phút để nạp model).
+
+Giao diện: đưa ảnh + gõ tên vật cần đếm, bấm **Count**. Không cần khoanh hộp mẫu. Kết quả hiện số đếm của
+AutoNeg-Count cạnh B1 (CountGD++ chỉ chữ) và B2 (CountGD++ + mẫu top-3), khung vàng là mẫu dương M1 tự chọn,
+khung đỏ là mẫu âm M2 tự tìm, mục "Bên trong pipeline" giải thích từng bước.
+
+### Tự chạy demo trên tài khoản Modal của bạn (khuyên dùng)
+
+Cần: Python 3.10+, Git, tài khoản [Modal](https://modal.com) (GPU L4, khoảng 0.8 USD/giờ, chỉ tính khi có người dùng).
+Các lệnh dưới đây chạy trong PowerShell (Windows); macOS/Linux bỏ dòng `$env:...`.
+
+```powershell
+git config --global core.longpaths true          # Windows: tránh lỗi đường dẫn dài khi clone
+git clone --recursive https://github.com/hminh293/AutoNeg-Count.git
+cd AutoNeg-Count
+pip install modal
+modal setup                                      # mở trình duyệt để đăng nhập Modal
+$env:PYTHONIOENCODING="utf-8"                    # Windows: tránh lỗi in ký tự
+modal run modal_demo.py::prepare_demo            # MỘT LẦN, 10-15 phút: tải trọng số vào volume autoneg-data trên Modal
+modal deploy modal_demo.py                       # in ra link dạng https://<tài-khoản>--autoneg-demo-web.us-east.modal.run
+```
+
+- `prepare_demo` chạy trên máy của Modal, không tải gì về máy bạn. Xong in dòng `STATUS` với mọi mục là `True` hoặc số byte.
+- Sửa code rồi chỉ cần `modal deploy modal_demo.py` lại, không cần `prepare_demo`.
+- Tắt hẳn demo: `modal app stop autoneg-demo`.
+- Đã clone mà quên `--recursive`: `git submodule update --init --recursive`.
+
+### Chạy trên Google Colab (miễn phí, link tạm 72 giờ)
+
+Mở `notebooks/web_demo_colab.ipynb` trên Colab, chọn Runtime → Change runtime type → GPU (T4), chạy lần lượt các ô.
+Notebook tự clone repo, cài thư viện, tải trọng số vào Google Drive rồi in link `gradio.live`.
+
+### Chạy trên máy có GPU NVIDIA (khoảng 8 GB VRAM)
+
+Cài môi trường như mục [Cài đặt](#cài-đặt), tải trọng số vào `checkpoints/` (xem `prepare_demo` trong `modal_demo.py`),
+rồi `python scripts/demo_web.py`. Chỉ xem giao diện, không cần GPU: `python scripts/demo_web.py --mock` (model giả).
+
+### Demo khác gì cấu hình đã chấm điểm
+
+Demo bật thêm, ngoài M1-M4 và hai cổng: cổng M3 chỉ ở ảnh từ 30 vật, đặc trưng roi_align Swin-B (kiểu CountSE),
+128 ứng viên, lọc mẫu dương theo điểm, và bước **CLIP kiểm tra từng hộp** (tên có màu như "red car": so từng hộp
+với tên đổi màu). Các phần này mới kiểm tra trên ảnh demo, **chưa chạy lại benchmark**; số liệu FSC-147 trong báo cáo
+là của cấu hình mặc định (`pipeline_config()` không đổi). Bỏ tích ô CLIP trên giao diện để xem kết quả không có bước này.
+
+---
+
 ## Cấu trúc
 
 ```
@@ -107,7 +156,7 @@ Web demo (Gradio), đủ M1 đến M4 và hai cổng an toàn:
   tác giả nhưng chỉ cần ảnh + tên vật; dùng volume `autoneg-data`).
   Không ai dùng thì container tự tắt sau 5 phút. Tắt hẳn: `modal app stop autoneg-demo`.
 - Colab: `python scripts/demo_web.py --share` (bản nhiều tab cũ: `scripts/demo_app.py`), hoặc mở `notebooks/web_demo_colab.ipynb`.
-- Ảnh mẫu nằm trong `demo_images/`. Mọi ví dụ dùng chung tham số mặc định, là bộ đã dùng để chấm điểm.
+- Ảnh mẫu nằm trong `demo_images/`. Mọi ví dụ dùng chung một bộ tham số (xem mục "Demo khác gì cấu hình đã chấm điểm").
   Tài khoản mới chưa có volume: `modal run modal_demo.py::prepare_demo` (chỉ tải trọng số, không tải dữ liệu).
 
 Thử giao diện trên máy không có GPU: `python scripts/demo_app.py --mock`.
