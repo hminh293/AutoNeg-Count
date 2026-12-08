@@ -25,20 +25,18 @@ from autoneg.predict import pipeline_config, run_pipeline  # noqa: E402
 
 CYAN, YELLOW, RED, GRAY = (0, 255, 255), (255, 214, 0), (229, 57, 53), (150, 150, 150)
 
-# ảnh, tên vật, số lượng thật (None nếu chưa đếm tay), delta và điểm tối thiểu của M2
-# Hai dòng cuối nới điều kiện của M2 để thấy mẫu âm tự động; mặc định 0.3 / 0.2 là bộ đã dùng để chấm điểm.
+# ảnh, tên vật, số lượng thật (None nếu chưa đếm tay). Mọi ví dụ chạy cùng một bộ tham số mặc định
+# (delta 0.3, điểm cụm âm 0.2), đúng bộ đã dùng để chấm điểm trên FSC-147, không chỉnh riêng cho ảnh nào.
 EXAMPLES = [
-    ("336.jpg", "strawberry", None, 0.3, 0.2),
-    ("336.jpg", "blueberry", None, 0.3, 0.2),
-    ("utensils.jpg", "fork", 7, 0.3, 0.2),
-    ("black_and_white_marbles.jpg", "black marble", None, 0.3, 0.2),
-    ("FOO_INTER_BEA2_PEP1_101_089_b3e939.jpg", "yellow soybean", None, 0.3, 0.2),
-    ("birds_943.jpg", "bird", 100, 0.3, 0.2),
-    ("birds_972.jpg", "bird", 488, 0.3, 0.2),
-    ("utensils.jpg", "fork", 7, 0.2, 0.15),
-    ("cars.jpg", "yellow car", None, 0.2, 0.15),
-    ("cars.jpg", "red car", 7, 0.3, 0.2),
-    ("elephant_giraffe.png", "elephant", 1, 0.3, 0.2),
+    ("336.jpg", "strawberry", None),
+    ("336.jpg", "blueberry", None),
+    ("utensils.jpg", "fork", 7),
+    ("black_and_white_marbles.jpg", "black marble", None),
+    ("FOO_INTER_BEA2_PEP1_101_089_b3e939.jpg", "yellow soybean", None),
+    ("birds_943.jpg", "bird", 100),
+    ("birds_972.jpg", "bird", 488),
+    ("cars.jpg", "red car", 7),
+    ("elephant_giraffe.png", "elephant", 1),
 ]
 
 
@@ -147,7 +145,7 @@ def make_verifier(namer):
 def build_ui(engine, namer=None, mock=False):
     import gradio as gr
 
-    rows = [[str(base._example_path(f)), t, g, dl, n] for f, t, g, dl, n in EXAMPLES if base._example_path(f)]
+    rows = [[str(base._example_path(f)), t, g] for f, t, g in EXAMPLES if base._example_path(f)]
     verifier = make_verifier(namer)
 
     with gr.Blocks(title="AutoNeg-Count", theme="soft",
@@ -185,9 +183,8 @@ def build_ui(engine, namer=None, mock=False):
                     out_md = gr.Markdown("Bấm **Count** để xem máy làm gì ở từng bước.")
                 with gr.Accordion("Kết quả của nhóm trên FSC-147", open=False):
                     gr.Markdown(base.RESULTS)
-        gr.Examples(rows, inputs=[inp, text, gt, delta, nsm],
-                    label="Examples: bấm một dòng để nạp rồi bấm Count. Hai dòng cuối nới điều kiện M2 "
-                          "(delta 0.2, điểm 0.15) để thấy mẫu âm tự động.")
+        gr.Examples(rows, inputs=[inp, text, gt],
+                    label="Examples: bấm một dòng để nạp rồi bấm Count. Mọi ảnh dùng chung tham số mặc định.")
 
         def run(image, t, a1, a2, a3, a4, g, dl, n, gtv, v):
             try:
