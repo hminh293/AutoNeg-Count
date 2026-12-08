@@ -107,9 +107,10 @@ def count_from_pass2(p2: dict, has_neg: bool, thr_cfg, m3_gate_r=None):
 
 
 def run_pipeline(engine, img_t, text, cfg, p1=None, with_baselines=True, confusers=None,
-                 namer=None, pil=None) -> dict:
+                 namer=None, pil=None, verifier=None) -> dict:
     """Chạy toàn bộ AutoNeg-Count trên một ảnh.  Hộp trả về ở dạng xyxy chuẩn hoá 0..1 để vẽ.
-    namer + pil: bật M4 (autoneg.naming.ClipNamer và ảnh PIL gốc)."""
+    namer + pil: bật M4 (autoneg.naming.ClipNamer và ảnh PIL gốc).
+    verifier + pil: bước THỬ NGHIỆM, CLIP kiểm tra lại từng hộp đã đếm (autoneg.verify.ClipVerifier)."""
     t0 = time.time()
     hw = tuple(int(v) for v in img_t.shape[-2:])
     tau0 = float(cfg["thr"]["tau"])
@@ -177,6 +178,16 @@ def run_pipeline(engine, img_t, text, cfg, p1=None, with_baselines=True, confuse
     if neg_classes:
         removed = (np.asarray(score) > tau) & ~keep
 
+    # thử nghiệm: CLIP kiểm tra lại từng hộp đã đếm, bỏ hộp mà CLIP thấy là vật khác
+    clip_check, clip_dropped = None, []
+    if verifier is not None and pil is not None and keep.any():
+        kidx = np.where(keep)[0]
+        vkeep, clip_check = verifier(pil, det_norm(p2["boxes"][kidx]), text)
+        clip_dropped = [dict(text=name, box=det_norm(p2["boxes"][kidx[j]:kidx[j] + 1])[0])
+                        for j, name in clip_check["dropped"]]
+        keep = keep.copy()
+        keep[kidx[~vkeep]] = False
+
     out.update(
         count=int(keep.sum()),
         tau=tau,
@@ -193,6 +204,8 @@ def run_pipeline(engine, img_t, text, cfg, p1=None, with_baselines=True, confuse
                    quality={int(k): round(float(v), 3) for k, v in sel.get("quality", {}).items()}),
         n_cand=int(len(cands["scores"])),
         m3_gated=bool(m3_gated),
+        clip_check=clip_check,
+        clip_dropped=clip_dropped,
         anm_gated=bool(anm_gated),
         time_s=round(time.time() - t0, 3),
     )

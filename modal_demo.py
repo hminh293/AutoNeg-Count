@@ -81,3 +81,13 @@ def web():
     demo = demo_web.build_ui(engine, namer=namer)      # bố cục như app tác giả; bản nhiều tab cũ: demo_app.build_ui
     demo.queue(default_concurrency_limit=1)        # một GPU, xử lý lần lượt từng lượt bấm
     return gr.mount_gradio_app(app=FastAPI(), blocks=demo, path="/")
+
+
+@app.function(image=image, gpu=GPU, volumes={VOL: vol}, cpu=4, memory=16384, timeout=1800)
+def diag():
+    """Chẩn đoán bước CLIP kiểm tra từng hộp: modal run modal_demo.py::diag"""
+    import sys
+    repo = setup_repo()
+    sys.path[:0] = [str(repo), str(repo / "scripts")]
+    import diag_clip_verify
+    diag_clip_verify.main()

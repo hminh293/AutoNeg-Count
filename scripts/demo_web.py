@@ -3,6 +3,8 @@
 App tác giả bắt người dùng tự khoanh hộp mẫu dương (+) và mẫu âm (-). Ở đây người dùng chỉ đưa ảnh và tên vật:
 M1 tự chọn mẫu dương (khung vàng), M2 tự tìm vật trông giống làm mẫu âm (khung đỏ), M4 (CLIP) đặt tên cho mẫu âm,
 M3 tự chọn ngưỡng. Hộp màu cyan là vật được đếm, giống app tác giả.
+Ô "Thử nghiệm: CLIP kiểm tra từng hộp" (autoneg/verify.py) mặc định tắt: bước này chưa được đánh giá trên tập
+dữ liệu nào, chỉ để xem trên ảnh lẻ (vd. "red car", ảnh voi + hươu cao cổ). Hộp bị bỏ vẽ màu xám kèm tên CLIP chọn.
 
   python scripts/demo_web.py --share      Colab / máy có GPU
   python scripts/demo_web.py --mock       thử giao diện không cần GPU (model giả)
@@ -21,7 +23,7 @@ sys.path[:0] = [str(REPO), str(REPO / "scripts")]
 import demo_app as base                                   # noqa: E402
 from autoneg.predict import pipeline_config, run_pipeline  # noqa: E402
 
-CYAN, YELLOW, RED = (0, 255, 255), (255, 214, 0), (229, 57, 53)
+CYAN, YELLOW, RED, GRAY = (0, 255, 255), (255, 214, 0), (229, 57, 53), (150, 150, 150)
 
 # ảnh, tên vật, số lượng thật (None nếu chưa đếm tay), delta và điểm tối thiểu của M2
 # Hai dòng cuối nới điều kiện của M2 để thấy mẫu âm tự động; mặc định 0.3 / 0.2 là bộ đã dùng để chấm điểm.
@@ -35,10 +37,19 @@ EXAMPLES = [
     ("birds_972.jpg", "bird", 488, 0.3, 0.2),
     ("utensils.jpg", "fork", 7, 0.2, 0.15),
     ("cars.jpg", "yellow car", None, 0.2, 0.15),
+    ("cars.jpg", "red car", 7, 0.3, 0.2),
+    ("elephant_giraffe.png", "elephant", 1, 0.3, 0.2),
 ]
 
 
-def draw(pil, dets_xyxy, pos=(), negs=()):
+def _label(d, f, x0, y0, name, color):
+    tb = d.textbbox((0, 0), name, font=f)
+    ty = max(0, y0 - (tb[3] - tb[1]) - 6)
+    d.rectangle([x0, ty, x0 + tb[2] - tb[0] + 6, ty + tb[3] - tb[1] + 6], fill=color)
+    d.text((x0 + 3 - tb[0], ty + 3 - tb[1]), name, fill=(255, 255, 255), font=f)
+
+
+def draw(pil, dets_xyxy, pos=(), negs=(), dropped=()):
     """Vật được đếm: khung cyan như app tác giả. Mẫu dương tự chọn: vàng. Mẫu âm tự tìm: đỏ, kèm tên."""
     from PIL import ImageDraw
     img = pil.convert("RGB").copy()
@@ -54,16 +65,17 @@ def draw(pil, dets_xyxy, pos=(), negs=()):
         for b in sb:
             d.rectangle(list(b), outline=RED, width=lw + 2)
         if name and len(sb):
-            x0, y0 = sb[0][:2]
-            tb = d.textbbox((0, 0), name, font=f)
-            ty = max(0, y0 - (tb[3] - tb[1]) - 6)
-            d.rectangle([x0, ty, x0 + tb[2] - tb[0] + 6, ty + tb[3] - tb[1] + 6], fill=RED)
-            d.text((x0 + 3 - tb[0], ty + 3 - tb[1]), name, fill=(255, 255, 255), font=f)
+            _label(d, f, sb[0][0], sb[0][1], name, RED)
+    for k, (name, box) in enumerate(dropped):       # hộp CLIP bỏ: xám, ghi tên ở tối đa 12 hộp cho đỡ rối
+        b = base._scale(box, img.size)[0]
+        d.rectangle(list(b), outline=GRAY, width=lw)
+        if name and k < 12:
+            _label(d, f, b[0], b[1], name, GRAY)
     return img
 
 
 def count(engine, namer, image, text, use_cpe=True, use_anm=True, use_ast=True, use_m4=True, use_gates=True,
-          delta=0.3, neg_score_min=0.2, gt=None):
+          delta=0.3, neg_score_min=0.2, gt=None, verifier=None, use_verify=False):
     """Trả (ảnh kết quả, số đếm, markdown giải thích)."""
     if image is None or not (text or "").strip():
         raise ValueError("Cần ảnh và tên vật cần đếm.")
@@ -81,12 +93,28 @@ def count(engine, namer, image, text, use_cpe=True, use_anm=True, use_ast=True, 
     cfg["anm"].update(delta=float(delta), neg_score_min=float(neg_score_min))
     use_m4 = bool(use_m4 and use_anm and namer is not None)
     cfg["m4"] = use_m4
-    res = run_pipeline(engine, engine.load_image(image), text, cfg, namer=namer if use_m4 else None, pil=image)
+    res = run_pipeline(engine, engine.load_image(image), text, cfg, namer=namer if use_m4 else None, pil=image,
+                       verifier=verifier if use_verify else None)
     b1, b2 = res["baselines"]["B1"]["count"], res["baselines"]["B2"]["count"]
     md = (f"**AutoNeg-Count đếm {res['count']}**{err(res['count'])}. Cùng ảnh, cùng chữ: "
           f"CountGD++ chỉ chữ (B1) **{b1}**{err(b1)}; CountGD++ + mẫu top-3 (B2) **{b2}**{err(b2)}.\n\n"
           + base.describe(res, cfg))
-    img = draw(image, res["boxes"], res["pos_boxes"], [(n["text"], n["boxes"]) for n in res["negs"]])
+    cc = res.get("clip_check")
+    if cc is not None:
+        if res["clip_dropped"]:
+            names = {}
+            for d in res["clip_dropped"]:
+                names[d["text"]] = names.get(d["text"], 0) + 1
+            top = ", ".join(f"{k} ({v})" for k, v in sorted(names.items(), key=lambda kv: -kv[1])[:5])
+            md += (f"\n\n**Thử nghiệm - CLIP kiểm tra từng hộp.** Xét {cc['checked']} hộp, chia hai nhóm theo độ "
+                   f"khớp với \"{text}\" (chênh {cc['gap']:.3f}); CLIP gọi nhóm thấp là \"{cc.get('group_name', '')}\". "
+                   f"Bỏ **{len(res['clip_dropped'])}** hộp khớp tên đó hơn \"{text}\": {top}. "
+                   f"Số đếm sau bước này là {res['count']}. Bước này chưa được đánh giá trên tập dữ liệu nào.")
+        else:
+            md += (f"\n\n**Thử nghiệm - CLIP kiểm tra từng hộp.** Xét {cc['checked']} hộp, không bỏ hộp nào "
+                   f"(độ khớp với \"{text}\" chênh giữa hai nhóm {cc['gap']:.3f}, dưới ngưỡng thì coi như cùng loại).")
+    img = draw(image, res["boxes"], res["pos_boxes"], [(n["text"], n["boxes"]) for n in res["negs"]],
+               [(d["text"], d["box"]) for d in res.get("clip_dropped", [])])
     return img, res["count"], md
 
 
@@ -103,13 +131,23 @@ LEGEND = """<div style="display:flex;flex-wrap:wrap;gap:16px;font-size:14px">
 <span><span style="display:inline-block;width:14px;height:14px;border:3px solid #00ffff;vertical-align:-2px"></span> vật được đếm</span>
 <span><span style="display:inline-block;width:14px;height:14px;border:3px solid #ffd600;vertical-align:-2px"></span> mẫu dương máy tự chọn (M1)</span>
 <span><span style="display:inline-block;width:14px;height:14px;border:3px solid #e53935;vertical-align:-2px"></span> mẫu âm máy tự tìm (M2), tên do CLIP đặt (M4)</span>
+<span><span style="display:inline-block;width:14px;height:14px;border:3px solid #969696;vertical-align:-2px"></span> hộp CLIP bỏ (thử nghiệm)</span>
 </div>"""
+
+
+def make_verifier(namer):
+    """Bước thử nghiệm dùng chung CLIP với M4; không có CLIP thật (model giả, lỗi nạp) thì không có."""
+    if namer is None or not hasattr(namer, "model"):
+        return None
+    from autoneg.verify import ClipVerifier
+    return ClipVerifier(namer)
 
 
 def build_ui(engine, namer=None, mock=False):
     import gradio as gr
 
     rows = [[str(base._example_path(f)), t, g, dl, n] for f, t, g, dl, n in EXAMPLES if base._example_path(f)]
+    verifier = make_verifier(namer)
 
     with gr.Blocks(title="AutoNeg-Count", theme="soft",
                    head='<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=1">') as demo:
@@ -122,6 +160,9 @@ def build_ui(engine, namer=None, mock=False):
                                value=rows[0][0] if rows else None)
                 text = gr.Textbox(label="What would you like to count?", value=rows[0][1] if rows else "")
                 gt = gr.Number(label="Số lượng thật, nếu biết (để trống nếu không biết)", value=None, precision=0)
+                use_verify = gr.Checkbox(value=False, interactive=verifier is not None,
+                                         label="Thử nghiệm: CLIP kiểm tra từng hộp (chưa đánh giá trên tập dữ liệu)"
+                                               + ("" if verifier is not None else " - cần CLIP thật"))
                 with gr.Accordion("Thành phần và tham số", open=False):
                     with gr.Row():
                         use_cpe = gr.Checkbox(value=True, label="M1 - chọn mẫu dương")
@@ -147,13 +188,13 @@ def build_ui(engine, namer=None, mock=False):
                     label="Examples: bấm một dòng để nạp rồi bấm Count. Hai dòng cuối nới điều kiện M2 "
                           "(delta 0.2, điểm 0.15) để thấy mẫu âm tự động.")
 
-        def run(image, t, a1, a2, a3, a4, g, dl, n, gtv):
+        def run(image, t, a1, a2, a3, a4, g, dl, n, gtv, v):
             try:
-                return count(engine, namer, image, t, a1, a2, a3, a4, g, dl, n, gtv)
+                return count(engine, namer, image, t, a1, a2, a3, a4, g, dl, n, gtv, verifier, v)
             except ValueError as e:
                 raise gr.Error(str(e))
 
-        ins = [inp, text, use_cpe, use_anm, use_ast, use_m4, use_gates, delta, nsm, gt]
+        ins = [inp, text, use_cpe, use_anm, use_ast, use_m4, use_gates, delta, nsm, gt, use_verify]
         btn.click(run, ins, [out_img, out_n, out_md])
         text.submit(run, ins, [out_img, out_n, out_md])
         clear.add([inp, text, gt, out_img, out_n])
