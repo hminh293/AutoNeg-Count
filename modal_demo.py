@@ -1,11 +1,11 @@
-"""Web demo AutoNeg-Count trên Modal GPU, link cố định (không hết hạn như link gradio.live của Colab).
+"""Web demo AutoNeg-Count (scripts/demo_web.py) trên Modal GPU, link cố định (không hết hạn như link gradio.live của Colab).
 
 Dùng lại volume "autoneg-data" mà modal_app.py --stage prepare đã tải (trọng số CountGD++, BERT, CLIP).
 
   modal serve modal_demo.py     chạy thử, tắt terminal là dừng
   modal deploy modal_demo.py    triển khai, in ra link dạng https://<tài khoản>--autoneg-demo-web.modal.run
 
-Không có ai mở web thì container tự tắt sau 15 phút, không tốn tiền GPU. Lần mở đầu tiên sau khi tắt mất khoảng
+Không có ai mở web thì container tự tắt sau 5 phút, không tốn tiền GPU. Lần mở đầu tiên sau khi tắt mất khoảng
 1 đến 2 phút để nạp model, nên trước buổi thuyết trình mở link sẵn và bấm thử một ảnh.
 Tắt hẳn: modal app stop autoneg-demo
 """
@@ -62,7 +62,7 @@ def setup_repo() -> Path:
 
 
 @app.function(image=image, gpu=GPU, volumes={VOL: vol}, cpu=4, memory=16384, timeout=3600,
-              max_containers=1, scaledown_window=15 * 60)
+              max_containers=1, scaledown_window=5 * 60)
 @modal.concurrent(max_inputs=50)
 @modal.asgi_app()
 def web():
@@ -74,9 +74,10 @@ def web():
     repo = setup_repo()
     sys.path[:0] = [str(repo), str(repo / "scripts")]
     import demo_app
+    import demo_web
 
     engine = demo_app.load_engine()
     namer = demo_app.make_namer()
-    demo = demo_app.build_ui(engine, namer=namer)
+    demo = demo_web.build_ui(engine, namer=namer)      # bố cục như app tác giả; bản nhiều tab cũ: demo_app.build_ui
     demo.queue(default_concurrency_limit=1)        # một GPU, xử lý lần lượt từng lượt bấm
     return gr.mount_gradio_app(app=FastAPI(), blocks=demo, path="/")

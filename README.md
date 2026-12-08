@@ -103,9 +103,10 @@ python scripts/run_multiclass.py --dataset bloodcell --images <thư mục ảnh>
 
 Web demo (Gradio), đủ M1 đến M4 và hai cổng an toàn:
 
-- Link cố định trên Modal GPU: `modal deploy modal_demo.py` (dùng volume `autoneg-data` đã chuẩn bị bằng
-  `modal_app.py --stage prepare`). Không ai dùng thì container tự tắt sau 15 phút.
-- Colab: `python scripts/demo_app.py --share`, hoặc mở `notebooks/web_demo_colab.ipynb`.
+- Link cố định trên Modal GPU: `modal deploy modal_demo.py`, chạy `scripts/demo_web.py` (bố cục như app CountGD++ của
+  tác giả nhưng chỉ cần ảnh + tên vật; dùng volume `autoneg-data` đã chuẩn bị bằng `modal_app.py --stage prepare`).
+  Không ai dùng thì container tự tắt sau 5 phút. Tắt hẳn: `modal app stop autoneg-demo`.
+- Colab: `python scripts/demo_web.py --share` (bản nhiều tab cũ: `scripts/demo_app.py`), hoặc mở `notebooks/web_demo_colab.ipynb`.
 - Ảnh mẫu nằm trong `demo_images/`. Hai dòng cuối nới tham số M2 (delta 0.2, điểm 0.15) để thấy M2 và M4 chạy;
   tham số mặc định là bộ đã dùng để chấm điểm.
 
