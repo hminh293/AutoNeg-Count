@@ -358,7 +358,8 @@ def plan(limit: int = 0, shards: dict | None = None):
     py = ["python", "-u"]
     paper = {
         f"paper_{t}": [py + ["scripts/run_paper_countgdpp.py", "--task", t] + lim]
-        for t in ("fscd147_text", "fscd147_exemplar", "fscd147_multimodal", "bloodcell", "omnicount")
+        for t in ("fscd147_text", "fscd147_exemplar", "fscd147_multimodal", "bloodcell", "omnicount",
+                  "fscd147_text_m1", "fscd147_text_m3", "fscd147_text_m1m3")
     }
     paper["paper_crowd"] = [py + ["scripts/run_paper_countgdpp.py", "--task", t] + lim
                             for t in ("shanghaitech_a", "shanghaitech_b")]

@@ -1,0 +1,14 @@
+{
+  "n": 1190,
+  "MAE": 7.647899159663866,
+  "RMSE": 23.246450890224008,
+  "Bias": -2.8932773109243697,
+  "NAE": 0.10187766589919701,
+  "task": "fscd147_text_m3",
+  "split": "test",
+  "minutes": 43.0,
+  "n_cropped": 2,
+  "flags": "--num_exemplars 0 --use_synth_exemplars --crop",
+  "author_MAE": 7.647899159663866,
+  "author_RMSE": 23.246450890224008
+}

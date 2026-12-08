@@ -23,7 +23,7 @@ class CountSample(TypedDict):
 
 
 class Pass1Output(TypedDict):
-    """Đầu ra lượt 1 (chỉ chữ), cũng là định dạng cache `.npz` (scripts/cache_pass1.py)."""
+    """Đầu ra lượt 1 (chỉ chữ), cũng là định dạng cache `.npz` (scripts/run_baselines.py --save_cache)."""
     boxes: np.ndarray        # [900,4] cxcywh chuẩn hoá 0..1
     probs_text: np.ndarray   # [900,Lt] sigmoid logit trên các token của cụm dương
     image_hw: np.ndarray     # [2] (H,W) ảnh sau resize

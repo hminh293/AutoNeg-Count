@@ -4,7 +4,44 @@ Phần 1 là số tự chạy lại bằng code của tác giả CountGD++. Ph�
 
 ## 1. Tái lập bài báo CountGD++ (code gốc của tác giả, không sửa)
 
-Chưa có.
+### FSCD-147 test
+
+| Thiết lập | Số ảnh | MAE | RMSE | Số ảnh bị cắt | Phút |
+|---|---|---|---|---|---|
+| Chỉ chữ (mẫu tổng hợp + pseudo-exemplar + cắt ảnh) | 1190 | 8.30 | 24.67 | 2 | 39.0 |
+| Chỉ 3 mẫu thật (+ cắt ảnh, SAM) | - | - | - | - | - |
+| Chữ + 3 mẫu thật (+ cắt ảnh, SAM) | - | - | - | - | - |
+
+### Tế bào máu (mỗi cặp ảnh, lớp là một mẫu)
+
+| Thiết lập | Trong README | MAE | RMSE | AP | AP50 |
+|---|---|---|---|---|---|
+
+### OmniCount trái cây (mỗi cặp ảnh, lớp là một mẫu)
+
+| Thiết lập | Trong README | MAE | RMSE | AP | AP50 |
+|---|---|---|---|---|---|
+
+### Đếm đám đông, xe
+
+| Bộ | Số ảnh | MAE | RMSE |
+|---|---|---|---|
+| shanghaitech_a | - | - | - |
+| shanghaitech_b | - | - | - |
+| carpk | - | - | - |
+
+Ghi chú: text = chỉ chữ, negtext = thêm tên lớp khác làm chữ âm, posint/posext = 1 mẫu dương lấy trong ảnh / ở ảnh khác, neg = 1 mẫu âm cho mỗi lớp khác. Hai thiết lập 'thêm' không có trong README nhưng dùng đúng script của tác giả, để so với phương pháp của nhóm.
+
+## 1b. M1 + M3 trên pipeline đầy đủ của bài báo (mẫu tổng hợp + pseudo-exemplar + cắt ảnh)
+
+FSC-147 test. Cột cuối: chênh MAE so với code gốc trên cùng ảnh, CI 95% bootstrap cặp 5000 lần.
+
+| Cấu hình | Số ảnh | MAE | RMSE | Bias | Đếm dư % | Chênh MAE, CI95 |
+|---|---|---|---|---|---|---|
+| Code gốc CountGD++ (chỉ chữ) | 1190 | 8.30 | 24.67 | +4.28 | 56.1 |  |
+| + M1 | 1190 | 8.24 | 23.72 | +4.39 | 55.5 | -0.07 [-0.25, +0.07] |
+| + M3 (Otsu + cổng M3) | 1190 | 7.65 | 23.25 | -2.89 | 21.5 | -0.66 [-1.25, -0.07], có ý nghĩa |
+| + M1 + M3 | 1190 | 7.58 | 22.30 | -2.70 | 21.3 | -0.73 [-1.32, -0.13], có ý nghĩa |
 
 ## 2. AutoNeg-Count trên FSC-147 (cùng giao thức cho mọi phương pháp)
 

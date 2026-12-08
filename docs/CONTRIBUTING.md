@@ -3,9 +3,9 @@
 ## Người phụ trách file
 | File | Người giữ |
 |---|---|
-| `autoneg/model_io.py`, `cluster.py`, `cpe.py`, `threshold.py`, `metrics.py`, `datasets/{fsc147,carpk,shanghaitech}.py`, `scripts/run_countse_eval.py`, `scripts/make_tables.py` | **A – Minh** |
-| `autoneg/forward_utils.py`, `anm.py`, `verifier.py`, `datasets/{pairtally,omnicount,bloodcell}.py`, `patches/10_forward_hooks.patch`, `scripts/demo_app.py`, `scripts/make_figures.py` | **B – Bi Anh** |
-| `autoneg/types.py`, `candidates.py`, `predict.py`, `configs/`, `scripts/run_eval.py`, `scripts/cache_pass1.py`, `scripts/run_ablation.py` | **Chung** (PR cần cả hai duyệt) |
+| `autoneg/model_io.py`, `cluster.py`, `cpe.py`, `threshold.py`, `metrics.py`, `datasets/{fsc147,carpk,shanghaitech}.py`, `scripts/run_countse_eval.py`, `scripts/run_m1_m3.py`, `scripts/compare_baselines.py` | **A – Minh** |
+| `autoneg/forward_utils.py`, `anm.py`, `naming.py`, `datasets/{pairtally,omnicount,bloodcell}.py`, `patches/10_forward_hooks.patch`, `scripts/demo_app.py`, `scripts/run_dataset.py` | **B – Bi Anh** |
+| `autoneg/types.py`, `candidates.py`, `predict.py`, `configs/`, `scripts/run_baselines.py`, `scripts/run_autoneg.py`, `modal_app.py` | **Chung** (PR cần cả hai duyệt) |
 
 ## Nhánh & Pull Request
 - `main`: chỉ nhận qua PR, CI xanh, người kia duyệt.

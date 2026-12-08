@@ -29,11 +29,11 @@ AutoNeg-Count/
 │   ├── cluster.py cpe.py    # [A] M1
 │   ├── anm.py               # [B] M2
 │   ├── threshold.py         # [A] M3
-│   ├── verifier.py          # [B] Tier-B
 │   ├── predict.py           # [AB] pipeline đầy đủ
 │   ├── metrics.py           # [A] MAE/RMSE/NAE/SRE/Bias + bootstrap
 │   └── datasets/            # [A] fsc147 carpk shanghaitech · [B] pairtally omnicount bloodcell
-├── scripts/                 # run_eval, run_countse_eval, cache_pass1, run_ablation, make_tables, make_figures, demo_app
+├── scripts/                 # run_baselines, run_m1_m3, run_autoneg, run_dataset, compare_baselines, make_report,
+│                            # run_paper_countgdpp, paper_autoneg_patch, demo_app
 ├── configs/                 # YAML thí nghiệm (base.yaml + từng phương pháp)
 ├── tests/                   # pytest (CPU); test GPU đánh dấu @pytest.mark.gpu
 ├── third_party/             # submodule CountGDPlusPlus, CountSE (KHÔNG sửa trực tiếp)
@@ -119,6 +119,17 @@ modal volume get autoneg-data results ./results_modal
 ```
 
 Tổng hợp nằm ở `results/REPORT.md` trong volume (`scripts/make_report.py`).
+
+### M1 + M3 trên pipeline đầy đủ của bài báo
+
+`scripts/paper_autoneg_patch.py` gắn M1 và M3 vào chính code của tác giả (mẫu tổng hợp + pseudo-exemplar + cắt ảnh
+thích nghi) mà không sửa file gốc: thay hàm chọn pseudo-exemplar bằng M1 và ngưỡng 0.23 bằng Otsu có cổng M3.
+
+```bash
+modal run modal_app.py --stage paper --only paper_fscd147_text,paper_fscd147_text_m1,paper_fscd147_text_m3,paper_fscd147_text_m1m3
+```
+
+FSC-147 test (1190 ảnh): code gốc 8.30 MAE (bài báo ghi 8.39), thêm M1 + M3 còn 7.58. Kết quả từng ảnh ở `results_modal/paper/`.
 
 ## Quy tắc (tóm tắt — đầy đủ ở docs/CONTRIBUTING.md)
 1. Không sửa `third_party/` trực tiếp; thay đổi lưu thành `patches/*.patch`.

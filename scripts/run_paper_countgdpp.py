@@ -8,6 +8,8 @@ Các tác vụ:
   fscd147_text        chỉ chữ: mẫu tổng hợp + pseudo-exemplar + cắt ảnh thích nghi (thiết lập zero-shot của bài)
   fscd147_exemplar    chỉ 3 mẫu thật, cắt ảnh, chuẩn hoá bằng SAM
   fscd147_multimodal  chữ + 3 mẫu thật, cắt ảnh, SAM, bỏ mẫu sai
+  fscd147_text_m1, fscd147_text_m3, fscd147_text_m1m3
+                      như fscd147_text nhưng gắn M1 / M3 của nhóm (scripts/paper_autoneg_patch.py)
   bloodcell           6 thiết lập của test_dataset.py (4 trong README, thêm chỉ chữ và chữ + chữ âm)
   omnicount           như trên với OmniCount trái cây
   shanghaitech_a/b    chữ + pseudo-exemplar
@@ -43,6 +45,9 @@ FSCD_FLAGS = {
     "fscd147_exemplar": ["--no_text", "--num_exemplars", "3", "--crop", "--sam_tt_norm"],
     "fscd147_multimodal": ["--num_exemplars", "3", "--crop", "--sam_tt_norm", "--remove_bad_exemplar"],
 }
+# cùng thiết lập chỉ chữ của bài báo nhưng thay chọn pseudo-exemplar (M1) và/hoặc ngưỡng (M3), xem paper_autoneg_patch.py
+AUTONEG_MODES = {"fscd147_text_m1": "m1", "fscd147_text_m3": "m3", "fscd147_text_m1m3": "m1m3"}
+FSCD_FLAGS.update({t: FSCD_FLAGS["fscd147_text"] for t in AUTONEG_MODES})
 
 # (tên, cờ, có trong README hay không)
 DATASET_SETTINGS = [
@@ -124,7 +129,13 @@ def fscd147(task, cgd: Path, out_root: Path, limit=None, split="test"):
     ds_path = out / "datasets.json"
     ds_path.write_text(json.dumps(ds, indent=2))
 
-    cmd = [PY, "-u", "main_inference.py", "--output_dir", out / "raw", "-c", "config/cfg_fscd147_test.py",
+    entry = ["main_inference.py"]
+    if task in AUTONEG_MODES:
+        entry = [REPO / "scripts" / "paper_autoneg_patch.py", "--autoneg", AUTONEG_MODES[task]]
+        log = out / "autoneg.jsonl"
+        log.unlink(missing_ok=True)
+        os.environ["AUTONEG_LOG"] = str(log)
+    cmd = [PY, "-u", *entry, "--output_dir", out / "raw", "-c", "config/cfg_fscd147_test.py",
            "--eval", "--datasets", ds_path, "--pretrain_model_path", CKPT,
            "--options", "text_encoder_type=checkpoints/bert-base-uncased",
            "--coco_output_file", out / "detections.json",

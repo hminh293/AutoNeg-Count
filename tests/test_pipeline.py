@@ -108,3 +108,29 @@ def test_negative_text_modes():
     assert pick_negative_text(neg, Cfg(neg_text="confuser_llm"), {"fork": ["spoon"]}, "Fork") == "spoon"
     assert pick_negative_text(neg, Cfg(neg_text="oracle"), ["blueberry"], rank=0) == "blueberry"
     assert pick_negative_text(neg, Cfg(neg_text="oracle"), ["blueberry"], rank=1) == ""
+
+
+def test_m3_gate_falls_back_to_fixed_threshold():
+    from autoneg.predict import count_from_pass2
+    thr = dict(mode="otsu", tau=0.23)
+    # nửa số hộp ở 0.3, nửa ở 0.6: Otsu cắt 50% so với 0.23 -> cổng M3 giữ 0.23
+    half = dict(all=np.r_[np.full(50, 0.3), np.full(50, 0.6)])
+    keep, tau, _, gated = count_from_pass2(half, False, thr, m3_gate_r=0.3)
+    assert gated and tau == 0.23 and keep.sum() == 100
+    keep, tau, _, gated = count_from_pass2(half, False, thr, m3_gate_r=None)
+    assert not gated and keep.sum() == 50
+    # chỉ 10% ở mức thấp: Otsu cắt ít, giữ ngưỡng Otsu
+    few = dict(all=np.r_[np.full(10, 0.3), np.full(90, 0.6)])
+    keep, tau, _, gated = count_from_pass2(few, False, thr, m3_gate_r=0.3)
+    assert not gated and tau > 0.3 and keep.sum() == 90
+
+
+def test_anm_gate_drops_negative_class_that_removes_too_much():
+    eng = FakeEngine()
+    cfg = pipeline_config(cpe=True, anm=True, ast=False)
+    cfg["gates"]["anm_r"] = 0.3            # lớp âm loại 5/11 hộp, quá 30% -> bỏ lớp âm
+    res = run_pipeline(eng, FakeImg(), "x", cfg)
+    assert res["anm_gated"] and res["count"] == 11
+    assert eng.calls[-1]["neg"] == 0
+    res = run_pipeline(FakeEngine(), FakeImg(), "x", pipeline_config(cpe=True, anm=True, ast=False))
+    assert not res["anm_gated"] and res["count"] == 6

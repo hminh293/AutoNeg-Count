@@ -127,12 +127,19 @@ def describe(res, cfg, gt=None) -> str:
             for i, n in enumerate(res["negs"], 1):
                 L.append(f"**M2 - ANM, lớp âm {i}.** {len(n['boxes'])} mẫu, điểm TB {n['score']:.2f}, "
                          f"khác cụm dương {n['dist']:.2f} (ngưỡng {cfg['anm']['delta']}).")
-            L.append(f"Lớp âm loại **{len(res['removed_by_neg'])}** hộp mà nếu không có M2 đã bị đếm.")
+            if res.get("anm_gated"):
+                L.append("**Cổng an toàn.** Lớp âm loại quá nửa số hộp nên bị bỏ, lượt 2 chạy lại chỉ với mẫu dương.")
+            else:
+                L.append(f"Lớp âm loại **{len(res['removed_by_neg'])}** hộp mà nếu không có M2 đã bị đếm.")
         else:
             L.append("**M2 - ANM.** Không có cụm nào đủ điều kiện làm lớp âm, lượt 2 chỉ dùng mẫu dương.")
     else:
         L.append("**M2 tắt.** Lượt 2 không có lớp âm.")
-    L.append(f"**{'M3 - AST' if thr == 'Otsu' else 'M3 tắt'}.** Ngưỡng đếm {res['tau']:.3f} ({thr}).")
+    if res.get("m3_gated"):
+        L.append(f"**M3 - AST, cổng M3.** Otsu cắt quá {int(cfg['gates']['m3_r'] * 100)}% số hộp so với 0.23 "
+                 f"(thường gặp ở ảnh rất đông), nên giữ ngưỡng {res['tau']:.2f}.")
+    else:
+        L.append(f"**{'M3 - AST' if thr == 'Otsu' else 'M3 tắt'}.** Ngưỡng đếm {res['tau']:.3f} ({thr}).")
     L.append(f"Thời gian {res['time_s']:.2f} s, gồm cả B1 và B2 để so sánh.")
     return "\n\n".join(L)
 

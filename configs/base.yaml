@@ -19,5 +19,4 @@ anm:
   delta: 0.30
   neg_text: placeholder   # empty | placeholder | confuser_llm | oracle
 thr: {mode: fixed, tau: 0.23}   # fixed | otsu | valley
-verifier: {enabled: false}
 two_pass: true            # false = B1 (chỉ lượt 1)

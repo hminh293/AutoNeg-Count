@@ -8,6 +8,8 @@
     -> lượt 2 với mẫu dương + lớp âm             p2
     -> M3 (AST): ngưỡng Otsu trên điểm lượt 2
     -> đếm: điểm dương > ngưỡng, và điểm dương > điểm âm nếu có lớp âm
+    -> cổng an toàn của M2: lớp âm loại quá 50% số hộp qua ngưỡng thì bỏ lớp âm, chạy lại lượt 2 chỉ với mẫu dương
+    -> cổng M3: Otsu cắt quá 30% số hộp so với ngưỡng 0.23 thì quay về 0.23 (ảnh rất đông)
 Không có ứng viên nào thì quay về đếm lượt 1 (B1).
 
 run_pipeline nhận một "engine" có forward(img_t, text, pos_exemplars, neg_classes=...) và boxes_to_pixels,
@@ -27,13 +29,16 @@ from .cluster import cluster as run_cluster
 from .config import Cfg, deep_update
 from .countgd import cxcywh_to_xyxy
 from .cpe import select_positive
-from .forward_utils import two_stage_keep
+from .forward_utils import removal_ratio, two_stage_keep
 from .paths import REPO_ROOT
-from .threshold import pick_threshold
+from .threshold import M3_GATE_R, pick_threshold
 
 
-def pipeline_config(cpe=True, anm=True, ast=True, **override) -> Cfg:
-    """Config đầy đủ lấy từ configs/base.yaml, bật/tắt 3 thành phần, ghi đè thêm nếu cần.
+ANM_GATE_R = 0.5   # cổng an toàn của M2, giống run_autoneg.py --gate_rmax
+
+
+def pipeline_config(cpe=True, anm=True, ast=True, gates=True, **override) -> Cfg:
+    """Config đầy đủ lấy từ configs/base.yaml, bật/tắt 3 thành phần và hai cổng, ghi đè thêm nếu cần.
     Ví dụ: pipeline_config(anm=False, cpe={"alpha": 1.0})."""
     with open(REPO_ROOT / "configs" / "base.yaml", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
@@ -41,6 +46,7 @@ def pipeline_config(cpe=True, anm=True, ast=True, **override) -> Cfg:
     cfg["anm"]["enabled"] = bool(anm)
     cfg["thr"]["mode"] = "otsu" if ast else "fixed"
     cfg["anm"]["neg_text"] = "empty"
+    cfg["gates"] = dict(m3=bool(gates), m3_r=M3_GATE_R, anm=bool(gates), anm_r=ANM_GATE_R)
     return Cfg(deep_update(cfg, override))
 
 
@@ -82,13 +88,21 @@ def select_pos_and_negs(cands: dict, cfg, text: str = "", confusers=None):
     return sel, negs
 
 
-def count_from_pass2(p2: dict, has_neg: bool, thr_cfg):
+def count_from_pass2(p2: dict, has_neg: bool, thr_cfg, m3_gate_r=None):
     """Điểm dùng để đếm: không có lớp âm thì lấy max mọi token (giống B1/B2), có lớp âm thì lấy điểm dương
-    và lọc thêm tầng 2.  Trả (keep, tau, score)."""
+    và lọc thêm tầng 2.  m3_gate_r: bật cổng M3 (chỉ có tác dụng khi ngưỡng là Otsu).
+    Trả (keep, tau, score, m3_gated)."""
     score = p2["pos"] if has_neg else p2["all"]
     neg = p2["neg"] if has_neg else None
-    tau = pick_threshold(np.asarray(score, float), Cfg(thr_cfg))
-    return two_stage_keep(score, neg, tau), float(tau), score
+    tau = float(pick_threshold(np.asarray(score, float), Cfg(thr_cfg)))
+    keep = two_stage_keep(score, neg, tau)
+    tau0 = float(thr_cfg["tau"])
+    if m3_gate_r is not None and thr_cfg["mode"] != "fixed" and tau != tau0:
+        keep_fix = two_stage_keep(score, neg, tau0)
+        n_fix, n_thr = int(keep_fix.sum()), int(keep.sum())
+        if (n_fix - n_thr) / max(n_fix, 1) > m3_gate_r:
+            return keep_fix, tau0, score, True
+    return keep, tau, score, False
 
 
 def run_pipeline(engine, img_t, text, cfg, p1=None, with_baselines=True, confusers=None) -> dict:
@@ -130,12 +144,22 @@ def run_pipeline(engine, img_t, text, cfg, p1=None, with_baselines=True, confuse
             out["baselines"]["B2"] = dict(out["baselines"]["B1"], exemplars=np.zeros((0, 4)))
 
     # lượt 2 của phương pháp
+    gates = cfg.get("gates") or {}
+    m3_r = gates.get("m3_r") if gates.get("m3") else None
     neg_classes = [dict(text=n["text"], boxes=cands["boxes_xyxy"][n["idx"]]) for n in negs]
     if pos_idx or neg_classes:
         p2 = engine.forward(img_t, text, cands["boxes_xyxy"][pos_idx], neg_classes=neg_classes)
     else:
         p2 = p1
-    keep, tau, score = count_from_pass2(p2, bool(neg_classes), cfg["thr"])
+    keep, tau, score, m3_gated = count_from_pass2(p2, bool(neg_classes), cfg["thr"], m3_r)
+
+    # cổng an toàn của M2: lớp âm loại quá nhiều thì nhiều khả năng nó chính là vật thật -> bỏ lớp âm
+    anm_gated = False
+    if neg_classes and gates.get("anm") and removal_ratio(score, p2["neg"], tau) > gates["anm_r"]:
+        anm_gated = True
+        neg_classes = []
+        p2 = engine.forward(img_t, text, cands["boxes_xyxy"][pos_idx]) if pos_idx else p1
+        keep, tau, score, m3_gated = count_from_pass2(p2, False, cfg["thr"], m3_r)
 
     # để giải thích: các hộp bị lớp âm loại (qua ngưỡng nhưng điểm âm cao hơn)
     removed = np.zeros(len(score), bool)
@@ -155,6 +179,8 @@ def run_pipeline(engine, img_t, text, cfg, p1=None, with_baselines=True, confuse
                    labels=np.asarray(sel["labels"]), best_cluster=int(sel["best_cluster"]),
                    quality={int(k): round(float(v), 3) for k, v in sel.get("quality", {}).items()}),
         n_cand=int(len(cands["scores"])),
+        m3_gated=bool(m3_gated),
+        anm_gated=bool(anm_gated),
         time_s=round(time.time() - t0, 3),
     )
     return out

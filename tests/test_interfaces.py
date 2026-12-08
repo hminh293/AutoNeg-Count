@@ -6,7 +6,7 @@ import pytest
 
 CPU_MODULES = ["autoneg", "autoneg.types", "autoneg.paths", "autoneg.config", "autoneg.io",
                "autoneg.candidates", "autoneg.cluster", "autoneg.cpe", "autoneg.anm", "autoneg.threshold",
-               "autoneg.metrics", "autoneg.verifier", "autoneg.predict", "autoneg.datasets"]
+               "autoneg.metrics", "autoneg.predict", "autoneg.datasets"]
 
 
 @pytest.mark.parametrize("name", CPU_MODULES)

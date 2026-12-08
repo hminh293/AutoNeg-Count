@@ -5,6 +5,7 @@ Chỉ đọc file kết quả, phần nào chưa chạy thì ghi "chưa có".
 """
 from __future__ import annotations
 
+import csv
 import json
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
+from autoneg import metrics  # noqa: E402
 from autoneg.paths import results_dir  # noqa: E402
 
 FSCD_NAMES = {"fscd147_text": "Chỉ chữ (mẫu tổng hợp + pseudo-exemplar + cắt ảnh)",
@@ -57,6 +59,44 @@ def paper_section(root: Path) -> list:
     return lines
 
 
+AUTONEG_ON_PAPER = [("fscd147_text", "Code gốc CountGD++ (chỉ chữ)"), ("fscd147_text_m1", "+ M1"),
+                    ("fscd147_text_m3", "+ M3 (Otsu + cổng M3)"), ("fscd147_text_m1m3", "+ M1 + M3")]
+
+
+def autoneg_on_paper_section(root: Path) -> list:
+    """M1, M3 gắn vào pipeline đầy đủ của tác giả (scripts/paper_autoneg_patch.py), so cặp với code gốc."""
+    lines = ["## 1b. M1 + M3 trên pipeline đầy đủ của bài báo (mẫu tổng hợp + pseudo-exemplar + cắt ảnh)", ""]
+    p = root / "paper"
+
+    def load(key):
+        f = p / key / "per_image.csv"
+        if not f.exists():
+            return None
+        return {r["image"]: (int(r["pred_count"]), int(r["gt_count"])) for r in csv.DictReader(open(f, encoding="utf-8"))}
+
+    base = load("fscd147_text")
+    if base is None:
+        return lines + ["Chưa có.", ""]
+    keys = sorted(base)
+    gt = [base[k][1] for k in keys]
+    lines += ["FSC-147 test. Cột cuối: chênh MAE so với code gốc trên cùng ảnh, CI 95% bootstrap cặp 5000 lần.", "",
+              "| Cấu hình | Số ảnh | MAE | RMSE | Bias | Đếm dư % | Chênh MAE, CI95 |", "|---|---|---|---|---|---|---|"]
+    for key, name in AUTONEG_ON_PAPER:
+        d = load(key)
+        if d is None or set(d) != set(base):
+            lines.append(f"| {name} | chưa có | | | | | |")
+            continue
+        pred = [d[k][0] for k in keys]
+        sm = metrics.summary(pred, gt)
+        diff = ""
+        if key != "fscd147_text":
+            b = metrics.paired_bootstrap(pred, [base[k][0] for k in keys], gt, B=5000)
+            diff = f"{b['diff']:+.2f} [{b['lo']:+.2f}, {b['hi']:+.2f}]{', có ý nghĩa' if b['significant'] else ''}"
+        lines.append(f"| {name} | {len(keys)} | {sm['MAE']:.2f} | {sm['RMSE']:.2f} | {sm['Bias']:+.2f}"
+                     f" | {100 * metrics.overcount_rate(pred, gt):.1f} | {diff} |")
+    return lines + [""]
+
+
 def ours_section(root: Path) -> list:
     lines = ["## 2. AutoNeg-Count trên FSC-147 (cùng giao thức cho mọi phương pháp)", ""]
     for split in ("val", "test"):
@@ -85,7 +125,7 @@ def main():
     lines = ["# Kết quả AutoNeg-Count", "",
              "Phần 1 là số tự chạy lại bằng code của tác giả CountGD++. Phần 2 và 3 là phương pháp của nhóm và các "
              "baseline chạy cùng một giao thức (không cắt ảnh, không mẫu tổng hợp), nên chỉ so trong cùng phần.", ""]
-    lines += paper_section(root) + ours_section(root) + multiclass_section(root)
+    lines += paper_section(root) + autoneg_on_paper_section(root) + ours_section(root) + multiclass_section(root)
     out = root / "REPORT.md"
     out.write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))
