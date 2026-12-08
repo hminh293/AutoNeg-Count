@@ -5,6 +5,7 @@
     -> ứng viên: top-N query có điểm > tau_low   cands
     -> M1 (CPE): gom cụm, lấy mẫu dương ở cụm tốt nhất
     -> M2 (ANM): cụm bị loại, đủ khác cụm dương -> lớp âm có hộp mẫu
+    -> M4 (tuỳ chọn): CLIP đặt tên cho từng lớp âm, bỏ lớp âm mà CLIP thấy giống chính lớp cần đếm
     -> lượt 2 với mẫu dương + lớp âm             p2
     -> M3 (AST): ngưỡng Otsu trên điểm lượt 2
     -> đếm: điểm dương > ngưỡng, và điểm dương > điểm âm nếu có lớp âm
@@ -105,8 +106,10 @@ def count_from_pass2(p2: dict, has_neg: bool, thr_cfg, m3_gate_r=None):
     return keep, tau, score, False
 
 
-def run_pipeline(engine, img_t, text, cfg, p1=None, with_baselines=True, confusers=None) -> dict:
-    """Chạy toàn bộ AutoNeg-Count trên một ảnh.  Hộp trả về ở dạng xyxy chuẩn hoá 0..1 để vẽ."""
+def run_pipeline(engine, img_t, text, cfg, p1=None, with_baselines=True, confusers=None,
+                 namer=None, pil=None) -> dict:
+    """Chạy toàn bộ AutoNeg-Count trên một ảnh.  Hộp trả về ở dạng xyxy chuẩn hoá 0..1 để vẽ.
+    namer + pil: bật M4 (autoneg.naming.ClipNamer và ảnh PIL gốc)."""
     t0 = time.time()
     hw = tuple(int(v) for v in img_t.shape[-2:])
     tau0 = float(cfg["thr"]["tau"])
@@ -130,6 +133,14 @@ def run_pipeline(engine, img_t, text, cfg, p1=None, with_baselines=True, confuse
     cands = make_candidates(p1, hw, cfg["pass1"]["tau_low"], cfg["pass1"]["N"])
     sel, negs = select_pos_and_negs(cands, cfg, text, confusers)
     pos_idx = list(sel["pos_idx"])
+
+    # M4: CLIP đặt tên lớp âm; lớp âm mà CLIP thấy giống lớp cần đếm nhất thì bỏ
+    vetoed = []
+    if namer is not None and pil is not None and negs:
+        from .naming import name_negatives
+        named = name_negatives(negs, namer, pil, to_norm(cands["boxes_xyxy"]), text, veto=False)
+        vetoed = [n for n in named if n["vetoed"]]
+        negs = [n for n in named if not n["vetoed"]]
 
     # B2: top-3 theo điểm token tên lớp, > 0.23 (cách gốc của CountGD++)
     if with_baselines:
@@ -173,8 +184,10 @@ def run_pipeline(engine, img_t, text, cfg, p1=None, with_baselines=True, confuse
         scores=np.asarray(score)[keep],
         removed_by_neg=det_norm(p2["boxes"][removed]),
         pos_boxes=to_norm(cands["boxes_xyxy"][pos_idx]),
-        negs=[dict(text=n["text"], score=n["score"], dist=n["dist"],
+        negs=[dict(text=n["text"], score=n["score"], dist=n["dist"], clip_score=n.get("clip_score"),
                    boxes=to_norm(cands["boxes_xyxy"][n["idx"]])) for n in negs],
+        m4_vetoed=[dict(text=n["text"], clip_score=n["clip_score"], clip_pos=n["clip_pos"],
+                        boxes=to_norm(cands["boxes_xyxy"][n["idx"]])) for n in vetoed],
         cands=dict(boxes=to_norm(cands["boxes_xyxy"]), scores=cands["scores"],
                    labels=np.asarray(sel["labels"]), best_cluster=int(sel["best_cluster"]),
                    quality={int(k): round(float(v), 3) for k, v in sel.get("quality", {}).items()}),

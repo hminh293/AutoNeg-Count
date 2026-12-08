@@ -134,3 +134,20 @@ def test_anm_gate_drops_negative_class_that_removes_too_much():
     assert eng.calls[-1]["neg"] == 0
     res = run_pipeline(FakeEngine(), FakeImg(), "x", pipeline_config(cpe=True, anm=True, ast=False))
     assert not res["anm_gated"] and res["count"] == 6
+
+
+class _Namer:
+    def __init__(self, positive):
+        self.positive = positive
+
+    def name(self, pil, boxes, positive_text):
+        return dict(text="look-alike", score=0.3, pos_score=0.4 if self.positive else 0.1,
+                    is_positive=self.positive)
+
+
+def test_m4_names_negatives_and_vetoes_positive_lookalike():
+    cfg = pipeline_config(cpe=True, anm=True, ast=False)
+    res = run_pipeline(FakeEngine(), FakeImg(), "x", cfg, namer=_Namer(False), pil=object())
+    assert res["negs"] and res["negs"][0]["text"] == "look-alike" and res["count"] == 6
+    res = run_pipeline(FakeEngine(), FakeImg(), "x", cfg, namer=_Namer(True), pil=object())
+    assert not res["negs"] and res["m4_vetoed"] and res["count"] == 11

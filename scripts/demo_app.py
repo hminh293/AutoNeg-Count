@@ -1,11 +1,14 @@
 """[B - Bi Anh] Web demo AutoNeg-Count (Gradio).  PLAN: S11.
 
-Người dùng đưa ảnh + tên vật cần đếm, bật/tắt từng thành phần M1 (CPE), M2 (ANM), M3 (AST).
+Người dùng đưa ảnh + tên vật cần đếm, bật/tắt từng thành phần M1 (CPE), M2 (ANM), M3 (AST), M4 (CLIP đặt tên
+lớp âm) và hai cổng an toàn.
 Web hiện song song 3 kết quả: B1 (CountGD++ chỉ chữ), B2 (CountGD++ + pseudo-exemplar top-3)
 và AutoNeg-Count, kèm ảnh ứng viên lượt 1 tô màu theo cụm để thấy M1 chọn cụm nào, M2 lấy cụm nào làm lớp âm.
 
 Chạy trên Colab (cần GPU, link công khai hết hạn sau 72 giờ):
   python scripts/demo_app.py --share
+Chạy trên Modal, link cố định (xem modal_demo.py):
+  modal deploy modal_demo.py
 Chạy thử giao diện trên máy không có GPU (model giả, số đếm không có ý nghĩa):
   python scripts/demo_app.py --mock
 """
@@ -28,13 +31,19 @@ CLUSTER_COLORS = [(31, 119, 180), (255, 127, 14), (148, 103, 189), (140, 86, 75)
                   (127, 127, 127), (188, 189, 34), (23, 190, 207)]
 GREEN, RED, YELLOW, DOT, GRAY = (0, 200, 83), (229, 57, 53), (255, 214, 0), (255, 23, 68), (160, 160, 160)
 
+# (ảnh, tên vật, số lượng thật hoặc None, delta, điểm tối thiểu của cụm âm)
+# Hai dòng cuối nới tham số M2 (delta 0.2, điểm 0.15) để thấy M2 + M4 chạy; tham số mặc định 0.3 / 0.2 là bộ
+# đã dùng để chấm điểm, với nó M2 hiếm khi tìm được lớp âm.
 EXAMPLES = [
-    ("336.jpg", "strawberry"),
-    ("336.jpg", "blueberry"),
-    ("utensils.jpg", "fork"),
-    ("black_and_white_marbles.jpg", "black marble"),
-    ("FOO_INTER_BEA2_PEP1_101_089_b3e939.jpg", "yellow soybean"),
-    ("cars.jpg", "yellow car"),
+    ("336.jpg", "strawberry", None, 0.3, 0.2),
+    ("336.jpg", "blueberry", None, 0.3, 0.2),
+    ("utensils.jpg", "fork", 7, 0.3, 0.2),
+    ("black_and_white_marbles.jpg", "black marble", None, 0.3, 0.2),
+    ("FOO_INTER_BEA2_PEP1_101_089_b3e939.jpg", "yellow soybean", None, 0.3, 0.2),
+    ("birds_943.jpg", "bird", 100, 0.3, 0.2),
+    ("birds_972.jpg", "bird", 488, 0.3, 0.2),
+    ("utensils.jpg", "fork", 7, 0.2, 0.15),
+    ("cars.jpg", "yellow car", None, 0.2, 0.15),
 ]
 
 # ---------- vẽ ----------
@@ -64,7 +73,7 @@ def _banner(img, text):
     d.text((pad - x0, pad - y0), text, fill=(255, 255, 255), font=f)
 
 
-def draw_result(pil, title, dets, pos_ex=(), neg_ex=(), removed=()):
+def draw_result(pil, title, dets, pos_ex=(), neg_ex=(), removed=(), neg_names=()):
     from PIL import ImageDraw
     img = pil.convert("RGB").copy()
     d = ImageDraw.Draw(img)
@@ -81,6 +90,14 @@ def draw_result(pil, title, dets, pos_ex=(), neg_ex=(), removed=()):
         d.rectangle(list(box), outline=YELLOW, width=lw + 1)
     for box in _scale(neg_ex, img.size):
         d.rectangle(list(box), outline=RED, width=lw + 1)
+    f = _font(max(12, img.size[0] // 45))
+    for name, box in neg_names:                    # tên lớp âm do M4 đặt, ghi trên hộp đầu tiên của lớp
+        if name:
+            x0, y0 = _scale(box, img.size)[0][:2]
+            tb = d.textbbox((x0, y0), name, font=f)
+            ty = max(0, y0 - (tb[3] - tb[1]) - 6)
+            d.rectangle([x0, ty, x0 + tb[2] - tb[0] + 6, ty + tb[3] - tb[1] + 6], fill=RED)
+            d.text((x0 + 3 - (tb[0] - x0), ty + 3 - (tb[1] - y0)), name, fill=(255, 255, 255), font=f)
     _banner(img, title)
     return img
 
@@ -125,14 +142,22 @@ def describe(res, cfg, gt=None) -> str:
     if cfg["anm"]["enabled"]:
         if res["negs"]:
             for i, n in enumerate(res["negs"], 1):
+                name = f" CLIP đặt tên **{n['text']}**." if n.get("text") else ""
                 L.append(f"**M2 - ANM, lớp âm {i}.** {len(n['boxes'])} mẫu, điểm TB {n['score']:.2f}, "
-                         f"khác cụm dương {n['dist']:.2f} (ngưỡng {cfg['anm']['delta']}).")
+                         f"khác cụm dương {n['dist']:.2f} (ngưỡng {cfg['anm']['delta']}).{name}")
             if res.get("anm_gated"):
                 L.append("**Cổng an toàn.** Lớp âm loại quá nửa số hộp nên bị bỏ, lượt 2 chạy lại chỉ với mẫu dương.")
+            elif len(res["removed_by_neg"]):
+                L.append(f"Lớp âm loại **{len(res['removed_by_neg'])}** hộp có điểm âm cao hơn điểm dương.")
             else:
-                L.append(f"Lớp âm loại **{len(res['removed_by_neg'])}** hộp mà nếu không có M2 đã bị đếm.")
-        else:
+                L.append("Lớp âm không trực tiếp loại hộp nào; số đếm đổi vì khi có lớp âm, model chấm lại điểm "
+                         "dương và vật giống tụt xuống dưới ngưỡng.")
+        elif not res.get("m4_vetoed"):
             L.append("**M2 - ANM.** Không có cụm nào đủ điều kiện làm lớp âm, lượt 2 chỉ dùng mẫu dương.")
+        for n in res.get("m4_vetoed", []):
+            L.append(f"**M4 - CLIP chặn một lớp âm.** Cụm {len(n['boxes'])} hộp được CLIP gọi là \"{n['text']}\" "
+                     f"({n['clip_score']:.2f}) nhưng lại giống \"{res['text']}\" hơn ({n['clip_pos']:.2f}), "
+                     "nên không dùng làm lớp âm.")
     else:
         L.append("**M2 tắt.** Lượt 2 không có lớp âm.")
     if res.get("m3_gated"):
@@ -140,6 +165,11 @@ def describe(res, cfg, gt=None) -> str:
                  f"(thường gặp ở ảnh rất đông), nên giữ ngưỡng {res['tau']:.2f}.")
     else:
         L.append(f"**{'M3 - AST' if thr == 'Otsu' else 'M3 tắt'}.** Ngưỡng đếm {res['tau']:.3f} ({thr}).")
+    if cfg.get("m4") and (res["negs"] or res.get("m4_vetoed")):
+        L.append("**M4 - CLIP.** Lớp âm mang tên CLIP chọn trong danh sách tên vật (LVIS + FSC-147 train) "
+                 "thay cho chuỗi rỗng.")
+    elif cfg.get("m4"):
+        L.append("**M4 - CLIP.** Bật nhưng không có lớp âm nào để đặt tên.")
     L.append(f"Thời gian {res['time_s']:.2f} s, gồm cả B1 và B2 để so sánh.")
     return "\n\n".join(L)
 
@@ -155,7 +185,7 @@ def count_cards(res, cfg, gt=None) -> str:
         return f'<span class="an-badge an-{cls}">{e:+d} ({word})</span>'
 
     on = [n for n, k in (("M1", cfg["cpe"]["enabled"]), ("M2", cfg["anm"]["enabled"]),
-                         ("M3", cfg["thr"]["mode"] == "otsu")) if k]
+                         ("M3", cfg["thr"]["mode"] == "otsu"), ("M4", cfg.get("m4"))) if k]
     cards = [("B1", "CountGD++ chỉ chữ", res["baselines"]["B1"]["count"], ""),
              ("B2", "CountGD++ + mẫu top-3", res["baselines"]["B2"]["count"], ""),
              ("AutoNeg-Count", " + ".join(on) if on else "tắt hết thành phần", res["count"], " an-main")]
@@ -170,16 +200,19 @@ def count_cards(res, cfg, gt=None) -> str:
 
 
 def analyze(engine, pil, text, use_cpe=True, use_anm=True, use_ast=True,
-            alpha=0.5, delta=0.30, k_neg=2, neg_score_min=0.20, gt=None):
+            alpha=0.5, delta=0.30, k_neg=2, neg_score_min=0.20, gt=None, use_m4=False, use_gates=True,
+            namer=None):
     """Trả (thẻ số đếm HTML, ảnh B1, ảnh B2, ảnh AutoNeg-Count, ảnh cụm, giải thích markdown)."""
     if pil is None or not (text or "").strip():
         raise ValueError("Cần ảnh và tên vật cần đếm.")
     text = text.strip()
-    cfg = pipeline_config(cpe=use_cpe, anm=use_anm, ast=use_ast)
+    cfg = pipeline_config(cpe=use_cpe, anm=use_anm, ast=use_ast, gates=use_gates)
+    use_m4 = bool(use_m4 and use_anm and namer is not None)
+    cfg["m4"] = use_m4
     cfg["cpe"]["alpha"] = float(alpha)
     cfg["anm"].update(delta=float(delta), K_neg=int(k_neg), neg_score_min=float(neg_score_min))
     img_t = engine.load_image(pil.convert("RGB"))
-    res = run_pipeline(engine, img_t, text, cfg)
+    res = run_pipeline(engine, img_t, text, cfg, namer=namer if use_m4 else None, pil=pil.convert("RGB"))
 
     gt = int(gt) if gt not in (None, "") and float(gt) > 0 else None
     b1, b2 = res["baselines"]["B1"], res["baselines"]["B2"]
@@ -188,7 +221,8 @@ def analyze(engine, pil, text, use_cpe=True, use_anm=True, use_ast=True,
         draw_result(pil, f"B1: {b1['count']}", b1["boxes"]),
         draw_result(pil, f"B2: {b2['count']}", b2["boxes"], b2["exemplars"]),
         draw_result(pil, f"AutoNeg-Count: {res['count']}", res["boxes"], res["pos_boxes"],
-                    [b for n in res["negs"] for b in n["boxes"]], res["removed_by_neg"]),
+                    [b for n in res["negs"] for b in n["boxes"]], res["removed_by_neg"],
+                    [(n["text"], n["boxes"][:1]) for n in res["negs"] if len(n["boxes"])]),
         draw_clusters(pil, res),
         describe(res, cfg, gt),
     )
@@ -243,6 +277,34 @@ class MockEngine:
                     cls=pos, emb=self.emb)
 
 
+class MockNamer:
+    """M4 giả: luôn đặt tên lớp âm là "look-alike"."""
+
+    def name(self, pil, boxes, positive_text):
+        return dict(text="look-alike", score=0.3, pos_score=0.2, is_positive=False)
+
+
+def load_namer(mock=False):
+    """CLIP cho M4. Ưu tiên bản đã tải sẵn trong CKPT_DIR/clip-vit-base-patch16."""
+    if mock:
+        return MockNamer()
+    from autoneg.naming import ClipNamer
+    from autoneg.paths import ckpt_dir
+    local = ckpt_dir() / "clip-vit-base-patch16"
+    return ClipNamer(local if (local / "config.json").exists() else None)
+
+
+def make_namer(mock=False, disabled=False):
+    """Nạp CLIP cho M4; lỗi (không có mạng, thiếu gói) thì demo vẫn chạy, chỉ tắt M4."""
+    if disabled:
+        return None
+    try:
+        return load_namer(mock)
+    except Exception as e:                      # noqa: BLE001
+        print(f"Không nạp được CLIP, tắt M4: {e}")
+        return None
+
+
 def load_engine(mock=False, ckpt=None):
     if mock:
         return MockEngine()
@@ -262,7 +324,7 @@ main.app {min-width: 0 !important;}
 #an-header p {margin: 6px 0 12px; color: #cbd5e1; font-size: 15px; max-width: 820px;}
 .an-tags span {display: inline-block; font-size: 12px; padding: 3px 10px; margin: 0 6px 4px 0; border-radius: 999px;
   background: #1e293b; color: #a5b4fc; border: 1px solid #334155;}
-.an-steps {display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 10px 0 4px;}
+.an-steps {display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 10px 0 4px;}
 .an-step {padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-color-primary);
   background: var(--block-background-fill);}
 .an-step b {color: var(--color-accent); font-size: 13px;}
@@ -282,6 +344,7 @@ main.app {min-width: 0 !important;}
   color: var(--body-text-color-subdued); font-size: 14px;}
 .an-legend {display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--body-text-color-subdued); margin: 2px 0;}
 .an-legend i {display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 3px;}
+@media (max-width: 1000px) {.an-steps {grid-template-columns: repeat(2, 1fr);}}
 @media (max-width: 760px) {.an-steps, .an-cards {grid-template-columns: 1fr;} .an-num {font-size: 32px;}}
 """
 
@@ -296,7 +359,8 @@ HEADER = """
 <div class="an-steps">
   <div class="an-step"><b>M1 - CPE</b><div>Gom ứng viên lượt 1 thành cụm, lấy mẫu dương ở cụm tốt nhất thay vì top-3 theo điểm.</div></div>
   <div class="an-step"><b>M2 - ANM</b><div>Cụm bị loại mà đủ khác cụm dương trở thành lớp âm, model tự gạt vật giống ra.</div></div>
-  <div class="an-step"><b>M3 - AST</b><div>Ngưỡng Otsu tính riêng cho từng ảnh thay cho ngưỡng cố định 0.23.</div></div>
+  <div class="an-step"><b>M3 - AST</b><div>Ngưỡng Otsu tính riêng cho từng ảnh thay cho ngưỡng cố định 0.23, có cổng cho ảnh rất đông.</div></div>
+  <div class="an-step"><b>M4 - CLIP</b><div>Đặt tên cho lớp âm và chặn lớp âm mà thực ra chính là vật cần đếm.</div></div>
 </div>
 """
 
@@ -310,18 +374,39 @@ LEGEND = """
 </div>
 """
 
+RESULTS = """
+| FSC-147 test (1190 ảnh) | MAE | |
+| --- | --- | --- |
+| CountGD++ chỉ chữ (B1) | 16.55 | zero-shot thuần |
+| CountGD++ + mẫu top-3 (B2) | 13.98 | zero-shot thuần |
+| AutoNeg-Count M1 + M3 | **12.14** | zero-shot thuần, bootstrap có ý nghĩa |
+| Code gốc CountGD++, thiết lập đầy đủ | 8.30 | mẫu tổng hợp + cắt ảnh |
+| + M1 + M3 | **7.58** | -0.73 [-1.32, -0.13] |
+
+Web này chạy chế độ zero-shot thuần (dòng 1 đến 3). M2 và M4 chạy đúng nhưng chưa làm giảm MAE trên toàn tập;
+phần giảm sai số đến từ M1 và M3.
+"""
+
 EMPTY = '<div class="an-empty">Chọn một ảnh mẫu hoặc tải ảnh lên, gõ tên vật rồi bấm <b>Đếm</b>.</div>'
 
 
-def build_ui(engine, mock=False):
+def _example_path(name):
+    for d in (REPO / "demo_images", countgd_root() / "img"):
+        if (d / name).exists():
+            return d / name
+    return None
+
+
+def build_ui(engine, mock=False, namer=None):
     import gradio as gr
 
-    img_dir = countgd_root() / "img"
-    examples = [[str(img_dir / f), t] for f, t in EXAMPLES if (img_dir / f).exists()]
+    namer_ok = namer is not None
+    examples = [[str(_example_path(f)), t, g, d, n] for f, t, g, d, n in EXAMPLES if _example_path(f)]
 
-    def run(pil, text, use_cpe, use_anm, use_ast, alpha, delta, k_neg, neg_score_min, gt):
+    def run(pil, text, use_cpe, use_anm, use_ast, use_m4, use_gates, alpha, delta, k_neg, neg_score_min, gt):
         try:
-            return analyze(engine, pil, text, use_cpe, use_anm, use_ast, alpha, delta, k_neg, neg_score_min, gt)
+            return analyze(engine, pil, text, use_cpe, use_anm, use_ast, alpha, delta, k_neg, neg_score_min, gt,
+                           use_m4=use_m4, use_gates=use_gates, namer=namer)
         except ValueError as e:
             raise gr.Error(str(e))
 
@@ -342,6 +427,10 @@ def build_ui(engine, mock=False):
                         use_cpe = gr.Checkbox(value=True, label="M1 - CPE")
                         use_anm = gr.Checkbox(value=True, label="M2 - ANM")
                         use_ast = gr.Checkbox(value=True, label="M3 - AST")
+                    with gr.Row():
+                        use_m4 = gr.Checkbox(value=namer_ok, interactive=namer_ok,
+                                             label="M4 - CLIP đặt tên lớp âm" + ("" if namer_ok else " (không nạp được CLIP)"))
+                        use_gates = gr.Checkbox(value=True, label="Cổng an toàn (M2, M3)")
                 with gr.Accordion("Tham số nâng cao", open=False):
                     alpha = gr.Slider(0, 1, value=0.5, step=0.1, label="alpha (M1): mức ưu tiên cụm đông")
                     delta = gr.Slider(0, 1, value=0.3, step=0.05, label="delta (M2): độ khác tối thiểu của lớp âm")
@@ -351,7 +440,8 @@ def build_ui(engine, mock=False):
                     clear = gr.ClearButton(value="Xoá")
                     btn = gr.Button("Đếm", variant="primary", scale=2)
                 if examples:
-                    gr.Examples(examples, inputs=[inp, text], label="Ảnh mẫu (bấm để nạp)", examples_per_page=6)
+                    gr.Examples(examples, inputs=[inp, text, gt, delta, nsm], label="Ảnh mẫu (bấm để nạp)",
+                                examples_per_page=9)
             with gr.Column(scale=7, min_width=280):
                 cards = gr.HTML(EMPTY)
                 gr.HTML(LEGEND)
@@ -366,9 +456,11 @@ def build_ui(engine, mock=False):
                         o_cl = gr.Image(label="Ứng viên lượt 1 theo cụm", type="pil", show_label=False)
                 with gr.Accordion("Bên trong pipeline", open=True):
                     o_md = gr.Markdown("Kết quả từng bước sẽ hiện ở đây.")
+                with gr.Accordion("Kết quả của nhóm trên FSC-147", open=False):
+                    gr.Markdown(RESULTS)
         gr.Markdown("<center><small>AutoNeg-Count - đồ án CS331. Mốc so sánh: CountGD++ (CVPR 2026).</small></center>")
 
-        ins = [inp, text, use_cpe, use_anm, use_ast, alpha, delta, k_neg, nsm, gt]
+        ins = [inp, text, use_cpe, use_anm, use_ast, use_m4, use_gates, alpha, delta, k_neg, nsm, gt]
         outs = [cards, o_b1, o_b2, o_ours, o_cl, o_md]
         btn.click(run, ins, outs)
         text.submit(run, ins, outs)
@@ -383,11 +475,12 @@ def main() -> None:
     ap.add_argument("--mock", action="store_true", help="model giả, để thử giao diện không cần GPU")
     ap.add_argument("--port", type=int, default=7860)
     ap.add_argument("--ckpt", default=None)
+    ap.add_argument("--no_m4", action="store_true", help="không nạp CLIP (tắt hẳn M4)")
     a = ap.parse_args()
 
     print("Đang nạp model..." if not a.mock else "Chế độ model giả")
     engine = load_engine(a.mock, a.ckpt)
-    demo = build_ui(engine, mock=a.mock)
+    demo = build_ui(engine, mock=a.mock, namer=make_namer(a.mock, a.no_m4))
     demo.queue().launch(share=a.share, server_name="0.0.0.0", server_port=a.port, show_api=False)
 
 

@@ -33,7 +33,7 @@ AutoNeg-Count/
 │   ├── metrics.py           # [A] MAE/RMSE/NAE/SRE/Bias + bootstrap
 │   └── datasets/            # [A] fsc147 carpk shanghaitech · [B] pairtally omnicount bloodcell
 ├── scripts/                 # run_baselines, run_m1_m3, run_autoneg, run_dataset, compare_baselines, make_report,
-│                            # run_paper_countgdpp, paper_autoneg_patch, demo_app
+│                            # run_paper_countgdpp, paper_autoneg_patch, demo_app (modal_demo.py ở gốc)
 ├── configs/                 # YAML thí nghiệm (base.yaml + từng phương pháp)
 ├── tests/                   # pytest (CPU); test GPU đánh dấu @pytest.mark.gpu
 ├── third_party/             # submodule CountGDPlusPlus, CountSE (KHÔNG sửa trực tiếp)
@@ -101,7 +101,14 @@ Notebook Colab tương ứng: `chay_full_baseline_colab`, `chay_m1_m3_colab`, `c
 python scripts/run_multiclass.py --dataset bloodcell --images <thư mục ảnh>
 ```
 
-Web demo (Gradio): `python scripts/demo_app.py --share` trên Colab GPU, hoặc mở `notebooks/web_demo_colab.ipynb`.
+Web demo (Gradio), đủ M1 đến M4 và hai cổng an toàn:
+
+- Link cố định trên Modal GPU: `modal deploy modal_demo.py` (dùng volume `autoneg-data` đã chuẩn bị bằng
+  `modal_app.py --stage prepare`). Không ai dùng thì container tự tắt sau 15 phút.
+- Colab: `python scripts/demo_app.py --share`, hoặc mở `notebooks/web_demo_colab.ipynb`.
+- Ảnh mẫu nằm trong `demo_images/`. Hai dòng cuối nới tham số M2 (delta 0.2, điểm 0.15) để thấy M2 và M4 chạy;
+  tham số mặc định là bộ đã dùng để chấm điểm.
+
 Thử giao diện trên máy không có GPU: `python scripts/demo_app.py --mock`.
 
 ### Chạy tất cả trên Modal
